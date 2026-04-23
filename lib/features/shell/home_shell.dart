@@ -4,6 +4,7 @@ import '../library/library_page.dart';
 import '../player/mini_player.dart';
 import '../player/player_page.dart';
 import '../search/search_page.dart';
+import '../settings/settings_page.dart';
 
 /// Top-tab shell (Search / My Library) with a persistent mini-player docked
 /// at the bottom. Matches ui-spec.md §页面结构.
@@ -57,9 +58,10 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
             icon: const Icon(Icons.settings),
             tooltip: '设置',
             onPressed: () {
-              // Settings page lands in M8.
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('设置页 M8')),
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const SettingsPage(),
+                ),
               );
             },
           ),

@@ -26,6 +26,7 @@ import '../player/audio_handler.dart';
 import '../player/mode_preferences.dart';
 import '../player/play_url_resolver.dart';
 import '../player/providers.dart';
+import '../settings/app_settings.dart';
 
 /// Container for the app's long-lived singletons. Built once at startup,
 /// wired into ProviderScope via overrides.
@@ -38,6 +39,7 @@ class AppDependencies {
   final PlaybackModePreferences modePrefs;
   final DownloadScheduler downloader;
   final CacheManager cache;
+  final AppSettings settings;
 
   AppDependencies({
     required this.dio,
@@ -48,6 +50,7 @@ class AppDependencies {
     required this.modePrefs,
     required this.downloader,
     required this.cache,
+    required this.settings,
   });
 
   static Future<AppDependencies> create() async {
@@ -60,15 +63,25 @@ class AppDependencies {
       MusicSource.wy: WySource(dio),
       MusicSource.mg: MgSource(dio),
     };
-    final urlProvider = LxmusicApiProvider(dio: dio);
-    final sdk = MusicSdk(sources: sources, urlProvider: urlProvider);
 
     final prefs = await SharedPreferences.getInstance();
     final modePrefs = PlaybackModePreferences(prefs);
+    final settings = AppSettings(prefs);
+
+    // Read API base + request key from settings so a restart picks up changes
+    // from the 设置 page. Changes mid-session require relaunch.
+    final urlProvider = LxmusicApiProvider(
+      dio: dio,
+      baseUrl: settings.apiBaseUrl,
+      requestKey: settings.requestKey,
+    );
+    final sdk = MusicSdk(sources: sources, urlProvider: urlProvider);
 
     final db = await _openDatabase();
-    final downloadsDir = Directory('${(await getApplicationSupportDirectory()).path}/downloads');
-    final proxyResolver = ProxyPlayUrlResolver(sdk: sdk, urlProvider: urlProvider);
+    final downloadsDir =
+        Directory('${(await getApplicationSupportDirectory()).path}/downloads');
+    final proxyResolver =
+        ProxyPlayUrlResolver(sdk: sdk, urlProvider: urlProvider);
     final resolver = LocalFirstResolver(
       delegate: proxyResolver,
       dao: db.downloadDao,
@@ -104,6 +117,7 @@ class AppDependencies {
       modePrefs: modePrefs,
       downloader: downloader,
       cache: cache,
+      settings: settings,
     );
   }
 
@@ -118,6 +132,7 @@ class AppDependencies {
     modePreferencesProvider.overrideWithValue(modePrefs),
     downloadSchedulerProvider.overrideWithValue(downloader),
     cacheManagerProvider.overrideWithValue(cache),
+    appSettingsProvider.overrideWithValue(settings),
   ];
 }
 
@@ -160,4 +175,8 @@ final downloadSchedulerProvider = Provider<DownloadScheduler>(
 
 final cacheManagerProvider = Provider<CacheManager>(
   (ref) => throw UnimplementedError('cacheManagerProvider must be overridden'),
+);
+
+final appSettingsProvider = Provider<AppSettings>(
+  (ref) => throw UnimplementedError('appSettingsProvider must be overridden'),
 );
