@@ -264,18 +264,956 @@ class SearchHistoryCompanion extends UpdateCompanion<SearchHistoryData> {
   }
 }
 
+class $PlaylistTable extends Playlist
+    with TableInfo<$PlaylistTable, PlaylistData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PlaylistTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, name, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'playlist';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PlaylistData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PlaylistData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PlaylistData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PlaylistTable createAlias(String alias) {
+    return $PlaylistTable(attachedDatabase, alias);
+  }
+}
+
+class PlaylistData extends DataClass implements Insertable<PlaylistData> {
+  final int id;
+  final String name;
+  final DateTime createdAt;
+  const PlaylistData({
+    required this.id,
+    required this.name,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['name'] = Variable<String>(name);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  PlaylistCompanion toCompanion(bool nullToAbsent) {
+    return PlaylistCompanion(
+      id: Value(id),
+      name: Value(name),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory PlaylistData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PlaylistData(
+      id: serializer.fromJson<int>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'name': serializer.toJson<String>(name),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  PlaylistData copyWith({int? id, String? name, DateTime? createdAt}) =>
+      PlaylistData(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  PlaylistData copyWithCompanion(PlaylistCompanion data) {
+    return PlaylistData(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PlaylistData(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PlaylistData &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.createdAt == this.createdAt);
+}
+
+class PlaylistCompanion extends UpdateCompanion<PlaylistData> {
+  final Value<int> id;
+  final Value<String> name;
+  final Value<DateTime> createdAt;
+  const PlaylistCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  PlaylistCompanion.insert({
+    this.id = const Value.absent(),
+    required String name,
+    required DateTime createdAt,
+  }) : name = Value(name),
+       createdAt = Value(createdAt);
+  static Insertable<PlaylistData> custom({
+    Expression<int>? id,
+    Expression<String>? name,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  PlaylistCompanion copyWith({
+    Value<int>? id,
+    Value<String>? name,
+    Value<DateTime>? createdAt,
+  }) {
+    return PlaylistCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PlaylistCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PlaylistSongTable extends PlaylistSong
+    with TableInfo<$PlaylistSongTable, PlaylistSongData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PlaylistSongTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _playlistIdMeta = const VerificationMeta(
+    'playlistId',
+  );
+  @override
+  late final GeneratedColumn<int> playlistId = GeneratedColumn<int>(
+    'playlist_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES playlist(id) ON DELETE CASCADE',
+  );
+  static const VerificationMeta _songKeyMeta = const VerificationMeta(
+    'songKey',
+  );
+  @override
+  late final GeneratedColumn<String> songKey = GeneratedColumn<String>(
+    'song_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _songJsonMeta = const VerificationMeta(
+    'songJson',
+  );
+  @override
+  late final GeneratedColumn<String> songJson = GeneratedColumn<String>(
+    'song_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _addedAtMeta = const VerificationMeta(
+    'addedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> addedAt = GeneratedColumn<DateTime>(
+    'added_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    playlistId,
+    songKey,
+    songJson,
+    addedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'playlist_song';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PlaylistSongData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('playlist_id')) {
+      context.handle(
+        _playlistIdMeta,
+        playlistId.isAcceptableOrUnknown(data['playlist_id']!, _playlistIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_playlistIdMeta);
+    }
+    if (data.containsKey('song_key')) {
+      context.handle(
+        _songKeyMeta,
+        songKey.isAcceptableOrUnknown(data['song_key']!, _songKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_songKeyMeta);
+    }
+    if (data.containsKey('song_json')) {
+      context.handle(
+        _songJsonMeta,
+        songJson.isAcceptableOrUnknown(data['song_json']!, _songJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_songJsonMeta);
+    }
+    if (data.containsKey('added_at')) {
+      context.handle(
+        _addedAtMeta,
+        addedAt.isAcceptableOrUnknown(data['added_at']!, _addedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_addedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {playlistId, songKey},
+  ];
+  @override
+  PlaylistSongData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PlaylistSongData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      playlistId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}playlist_id'],
+      )!,
+      songKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}song_key'],
+      )!,
+      songJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}song_json'],
+      )!,
+      addedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}added_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PlaylistSongTable createAlias(String alias) {
+    return $PlaylistSongTable(attachedDatabase, alias);
+  }
+}
+
+class PlaylistSongData extends DataClass
+    implements Insertable<PlaylistSongData> {
+  final int id;
+  final int playlistId;
+  final String songKey;
+  final String songJson;
+  final DateTime addedAt;
+  const PlaylistSongData({
+    required this.id,
+    required this.playlistId,
+    required this.songKey,
+    required this.songJson,
+    required this.addedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['playlist_id'] = Variable<int>(playlistId);
+    map['song_key'] = Variable<String>(songKey);
+    map['song_json'] = Variable<String>(songJson);
+    map['added_at'] = Variable<DateTime>(addedAt);
+    return map;
+  }
+
+  PlaylistSongCompanion toCompanion(bool nullToAbsent) {
+    return PlaylistSongCompanion(
+      id: Value(id),
+      playlistId: Value(playlistId),
+      songKey: Value(songKey),
+      songJson: Value(songJson),
+      addedAt: Value(addedAt),
+    );
+  }
+
+  factory PlaylistSongData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PlaylistSongData(
+      id: serializer.fromJson<int>(json['id']),
+      playlistId: serializer.fromJson<int>(json['playlistId']),
+      songKey: serializer.fromJson<String>(json['songKey']),
+      songJson: serializer.fromJson<String>(json['songJson']),
+      addedAt: serializer.fromJson<DateTime>(json['addedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'playlistId': serializer.toJson<int>(playlistId),
+      'songKey': serializer.toJson<String>(songKey),
+      'songJson': serializer.toJson<String>(songJson),
+      'addedAt': serializer.toJson<DateTime>(addedAt),
+    };
+  }
+
+  PlaylistSongData copyWith({
+    int? id,
+    int? playlistId,
+    String? songKey,
+    String? songJson,
+    DateTime? addedAt,
+  }) => PlaylistSongData(
+    id: id ?? this.id,
+    playlistId: playlistId ?? this.playlistId,
+    songKey: songKey ?? this.songKey,
+    songJson: songJson ?? this.songJson,
+    addedAt: addedAt ?? this.addedAt,
+  );
+  PlaylistSongData copyWithCompanion(PlaylistSongCompanion data) {
+    return PlaylistSongData(
+      id: data.id.present ? data.id.value : this.id,
+      playlistId: data.playlistId.present
+          ? data.playlistId.value
+          : this.playlistId,
+      songKey: data.songKey.present ? data.songKey.value : this.songKey,
+      songJson: data.songJson.present ? data.songJson.value : this.songJson,
+      addedAt: data.addedAt.present ? data.addedAt.value : this.addedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PlaylistSongData(')
+          ..write('id: $id, ')
+          ..write('playlistId: $playlistId, ')
+          ..write('songKey: $songKey, ')
+          ..write('songJson: $songJson, ')
+          ..write('addedAt: $addedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, playlistId, songKey, songJson, addedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PlaylistSongData &&
+          other.id == this.id &&
+          other.playlistId == this.playlistId &&
+          other.songKey == this.songKey &&
+          other.songJson == this.songJson &&
+          other.addedAt == this.addedAt);
+}
+
+class PlaylistSongCompanion extends UpdateCompanion<PlaylistSongData> {
+  final Value<int> id;
+  final Value<int> playlistId;
+  final Value<String> songKey;
+  final Value<String> songJson;
+  final Value<DateTime> addedAt;
+  const PlaylistSongCompanion({
+    this.id = const Value.absent(),
+    this.playlistId = const Value.absent(),
+    this.songKey = const Value.absent(),
+    this.songJson = const Value.absent(),
+    this.addedAt = const Value.absent(),
+  });
+  PlaylistSongCompanion.insert({
+    this.id = const Value.absent(),
+    required int playlistId,
+    required String songKey,
+    required String songJson,
+    required DateTime addedAt,
+  }) : playlistId = Value(playlistId),
+       songKey = Value(songKey),
+       songJson = Value(songJson),
+       addedAt = Value(addedAt);
+  static Insertable<PlaylistSongData> custom({
+    Expression<int>? id,
+    Expression<int>? playlistId,
+    Expression<String>? songKey,
+    Expression<String>? songJson,
+    Expression<DateTime>? addedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (playlistId != null) 'playlist_id': playlistId,
+      if (songKey != null) 'song_key': songKey,
+      if (songJson != null) 'song_json': songJson,
+      if (addedAt != null) 'added_at': addedAt,
+    });
+  }
+
+  PlaylistSongCompanion copyWith({
+    Value<int>? id,
+    Value<int>? playlistId,
+    Value<String>? songKey,
+    Value<String>? songJson,
+    Value<DateTime>? addedAt,
+  }) {
+    return PlaylistSongCompanion(
+      id: id ?? this.id,
+      playlistId: playlistId ?? this.playlistId,
+      songKey: songKey ?? this.songKey,
+      songJson: songJson ?? this.songJson,
+      addedAt: addedAt ?? this.addedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (playlistId.present) {
+      map['playlist_id'] = Variable<int>(playlistId.value);
+    }
+    if (songKey.present) {
+      map['song_key'] = Variable<String>(songKey.value);
+    }
+    if (songJson.present) {
+      map['song_json'] = Variable<String>(songJson.value);
+    }
+    if (addedAt.present) {
+      map['added_at'] = Variable<DateTime>(addedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PlaylistSongCompanion(')
+          ..write('id: $id, ')
+          ..write('playlistId: $playlistId, ')
+          ..write('songKey: $songKey, ')
+          ..write('songJson: $songJson, ')
+          ..write('addedAt: $addedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $RecentPlayedTable extends RecentPlayed
+    with TableInfo<$RecentPlayedTable, RecentPlayedData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RecentPlayedTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _songKeyMeta = const VerificationMeta(
+    'songKey',
+  );
+  @override
+  late final GeneratedColumn<String> songKey = GeneratedColumn<String>(
+    'song_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL UNIQUE',
+  );
+  static const VerificationMeta _songJsonMeta = const VerificationMeta(
+    'songJson',
+  );
+  @override
+  late final GeneratedColumn<String> songJson = GeneratedColumn<String>(
+    'song_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lastPlayedAtMeta = const VerificationMeta(
+    'lastPlayedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastPlayedAt = GeneratedColumn<DateTime>(
+    'last_played_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, songKey, songJson, lastPlayedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'recent_played';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RecentPlayedData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('song_key')) {
+      context.handle(
+        _songKeyMeta,
+        songKey.isAcceptableOrUnknown(data['song_key']!, _songKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_songKeyMeta);
+    }
+    if (data.containsKey('song_json')) {
+      context.handle(
+        _songJsonMeta,
+        songJson.isAcceptableOrUnknown(data['song_json']!, _songJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_songJsonMeta);
+    }
+    if (data.containsKey('last_played_at')) {
+      context.handle(
+        _lastPlayedAtMeta,
+        lastPlayedAt.isAcceptableOrUnknown(
+          data['last_played_at']!,
+          _lastPlayedAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_lastPlayedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  RecentPlayedData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RecentPlayedData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      songKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}song_key'],
+      )!,
+      songJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}song_json'],
+      )!,
+      lastPlayedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_played_at'],
+      )!,
+    );
+  }
+
+  @override
+  $RecentPlayedTable createAlias(String alias) {
+    return $RecentPlayedTable(attachedDatabase, alias);
+  }
+}
+
+class RecentPlayedData extends DataClass
+    implements Insertable<RecentPlayedData> {
+  final int id;
+  final String songKey;
+  final String songJson;
+  final DateTime lastPlayedAt;
+  const RecentPlayedData({
+    required this.id,
+    required this.songKey,
+    required this.songJson,
+    required this.lastPlayedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['song_key'] = Variable<String>(songKey);
+    map['song_json'] = Variable<String>(songJson);
+    map['last_played_at'] = Variable<DateTime>(lastPlayedAt);
+    return map;
+  }
+
+  RecentPlayedCompanion toCompanion(bool nullToAbsent) {
+    return RecentPlayedCompanion(
+      id: Value(id),
+      songKey: Value(songKey),
+      songJson: Value(songJson),
+      lastPlayedAt: Value(lastPlayedAt),
+    );
+  }
+
+  factory RecentPlayedData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RecentPlayedData(
+      id: serializer.fromJson<int>(json['id']),
+      songKey: serializer.fromJson<String>(json['songKey']),
+      songJson: serializer.fromJson<String>(json['songJson']),
+      lastPlayedAt: serializer.fromJson<DateTime>(json['lastPlayedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'songKey': serializer.toJson<String>(songKey),
+      'songJson': serializer.toJson<String>(songJson),
+      'lastPlayedAt': serializer.toJson<DateTime>(lastPlayedAt),
+    };
+  }
+
+  RecentPlayedData copyWith({
+    int? id,
+    String? songKey,
+    String? songJson,
+    DateTime? lastPlayedAt,
+  }) => RecentPlayedData(
+    id: id ?? this.id,
+    songKey: songKey ?? this.songKey,
+    songJson: songJson ?? this.songJson,
+    lastPlayedAt: lastPlayedAt ?? this.lastPlayedAt,
+  );
+  RecentPlayedData copyWithCompanion(RecentPlayedCompanion data) {
+    return RecentPlayedData(
+      id: data.id.present ? data.id.value : this.id,
+      songKey: data.songKey.present ? data.songKey.value : this.songKey,
+      songJson: data.songJson.present ? data.songJson.value : this.songJson,
+      lastPlayedAt: data.lastPlayedAt.present
+          ? data.lastPlayedAt.value
+          : this.lastPlayedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RecentPlayedData(')
+          ..write('id: $id, ')
+          ..write('songKey: $songKey, ')
+          ..write('songJson: $songJson, ')
+          ..write('lastPlayedAt: $lastPlayedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, songKey, songJson, lastPlayedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RecentPlayedData &&
+          other.id == this.id &&
+          other.songKey == this.songKey &&
+          other.songJson == this.songJson &&
+          other.lastPlayedAt == this.lastPlayedAt);
+}
+
+class RecentPlayedCompanion extends UpdateCompanion<RecentPlayedData> {
+  final Value<int> id;
+  final Value<String> songKey;
+  final Value<String> songJson;
+  final Value<DateTime> lastPlayedAt;
+  const RecentPlayedCompanion({
+    this.id = const Value.absent(),
+    this.songKey = const Value.absent(),
+    this.songJson = const Value.absent(),
+    this.lastPlayedAt = const Value.absent(),
+  });
+  RecentPlayedCompanion.insert({
+    this.id = const Value.absent(),
+    required String songKey,
+    required String songJson,
+    required DateTime lastPlayedAt,
+  }) : songKey = Value(songKey),
+       songJson = Value(songJson),
+       lastPlayedAt = Value(lastPlayedAt);
+  static Insertable<RecentPlayedData> custom({
+    Expression<int>? id,
+    Expression<String>? songKey,
+    Expression<String>? songJson,
+    Expression<DateTime>? lastPlayedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (songKey != null) 'song_key': songKey,
+      if (songJson != null) 'song_json': songJson,
+      if (lastPlayedAt != null) 'last_played_at': lastPlayedAt,
+    });
+  }
+
+  RecentPlayedCompanion copyWith({
+    Value<int>? id,
+    Value<String>? songKey,
+    Value<String>? songJson,
+    Value<DateTime>? lastPlayedAt,
+  }) {
+    return RecentPlayedCompanion(
+      id: id ?? this.id,
+      songKey: songKey ?? this.songKey,
+      songJson: songJson ?? this.songJson,
+      lastPlayedAt: lastPlayedAt ?? this.lastPlayedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (songKey.present) {
+      map['song_key'] = Variable<String>(songKey.value);
+    }
+    if (songJson.present) {
+      map['song_json'] = Variable<String>(songJson.value);
+    }
+    if (lastPlayedAt.present) {
+      map['last_played_at'] = Variable<DateTime>(lastPlayedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RecentPlayedCompanion(')
+          ..write('id: $id, ')
+          ..write('songKey: $songKey, ')
+          ..write('songJson: $songJson, ')
+          ..write('lastPlayedAt: $lastPlayedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $SearchHistoryTable searchHistory = $SearchHistoryTable(this);
+  late final $PlaylistTable playlist = $PlaylistTable(this);
+  late final $PlaylistSongTable playlistSong = $PlaylistSongTable(this);
+  late final $RecentPlayedTable recentPlayed = $RecentPlayedTable(this);
   late final SearchHistoryDao searchHistoryDao = SearchHistoryDao(
+    this as AppDatabase,
+  );
+  late final PlaylistDao playlistDao = PlaylistDao(this as AppDatabase);
+  late final RecentPlayedDao recentPlayedDao = RecentPlayedDao(
     this as AppDatabase,
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [searchHistory];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+    searchHistory,
+    playlist,
+    playlistSong,
+    recentPlayed,
+  ];
+  @override
+  StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'playlist',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('playlist_song', kind: UpdateKind.delete)],
+    ),
+  ]);
 }
 
 typedef $$SearchHistoryTableCreateCompanionBuilder =
@@ -440,12 +1378,761 @@ typedef $$SearchHistoryTableProcessedTableManager =
       SearchHistoryData,
       PrefetchHooks Function()
     >;
+typedef $$PlaylistTableCreateCompanionBuilder =
+    PlaylistCompanion Function({
+      Value<int> id,
+      required String name,
+      required DateTime createdAt,
+    });
+typedef $$PlaylistTableUpdateCompanionBuilder =
+    PlaylistCompanion Function({
+      Value<int> id,
+      Value<String> name,
+      Value<DateTime> createdAt,
+    });
+
+final class $$PlaylistTableReferences
+    extends BaseReferences<_$AppDatabase, $PlaylistTable, PlaylistData> {
+  $$PlaylistTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$PlaylistSongTable, List<PlaylistSongData>>
+  _playlistSongRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.playlistSong,
+    aliasName: $_aliasNameGenerator(db.playlist.id, db.playlistSong.playlistId),
+  );
+
+  $$PlaylistSongTableProcessedTableManager get playlistSongRefs {
+    final manager = $$PlaylistSongTableTableManager(
+      $_db,
+      $_db.playlistSong,
+    ).filter((f) => f.playlistId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_playlistSongRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$PlaylistTableFilterComposer
+    extends Composer<_$AppDatabase, $PlaylistTable> {
+  $$PlaylistTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> playlistSongRefs(
+    Expression<bool> Function($$PlaylistSongTableFilterComposer f) f,
+  ) {
+    final $$PlaylistSongTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.playlistSong,
+      getReferencedColumn: (t) => t.playlistId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlaylistSongTableFilterComposer(
+            $db: $db,
+            $table: $db.playlistSong,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$PlaylistTableOrderingComposer
+    extends Composer<_$AppDatabase, $PlaylistTable> {
+  $$PlaylistTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PlaylistTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PlaylistTable> {
+  $$PlaylistTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  Expression<T> playlistSongRefs<T extends Object>(
+    Expression<T> Function($$PlaylistSongTableAnnotationComposer a) f,
+  ) {
+    final $$PlaylistSongTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.playlistSong,
+      getReferencedColumn: (t) => t.playlistId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlaylistSongTableAnnotationComposer(
+            $db: $db,
+            $table: $db.playlistSong,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$PlaylistTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PlaylistTable,
+          PlaylistData,
+          $$PlaylistTableFilterComposer,
+          $$PlaylistTableOrderingComposer,
+          $$PlaylistTableAnnotationComposer,
+          $$PlaylistTableCreateCompanionBuilder,
+          $$PlaylistTableUpdateCompanionBuilder,
+          (PlaylistData, $$PlaylistTableReferences),
+          PlaylistData,
+          PrefetchHooks Function({bool playlistSongRefs})
+        > {
+  $$PlaylistTableTableManager(_$AppDatabase db, $PlaylistTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PlaylistTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PlaylistTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PlaylistTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => PlaylistCompanion(id: id, name: name, createdAt: createdAt),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String name,
+                required DateTime createdAt,
+              }) => PlaylistCompanion.insert(
+                id: id,
+                name: name,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$PlaylistTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({playlistSongRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (playlistSongRefs) db.playlistSong],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (playlistSongRefs)
+                    await $_getPrefetchedData<
+                      PlaylistData,
+                      $PlaylistTable,
+                      PlaylistSongData
+                    >(
+                      currentTable: table,
+                      referencedTable: $$PlaylistTableReferences
+                          ._playlistSongRefsTable(db),
+                      managerFromTypedResult: (p0) => $$PlaylistTableReferences(
+                        db,
+                        table,
+                        p0,
+                      ).playlistSongRefs,
+                      referencedItemsForCurrentItem: (item, referencedItems) =>
+                          referencedItems.where((e) => e.playlistId == item.id),
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$PlaylistTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PlaylistTable,
+      PlaylistData,
+      $$PlaylistTableFilterComposer,
+      $$PlaylistTableOrderingComposer,
+      $$PlaylistTableAnnotationComposer,
+      $$PlaylistTableCreateCompanionBuilder,
+      $$PlaylistTableUpdateCompanionBuilder,
+      (PlaylistData, $$PlaylistTableReferences),
+      PlaylistData,
+      PrefetchHooks Function({bool playlistSongRefs})
+    >;
+typedef $$PlaylistSongTableCreateCompanionBuilder =
+    PlaylistSongCompanion Function({
+      Value<int> id,
+      required int playlistId,
+      required String songKey,
+      required String songJson,
+      required DateTime addedAt,
+    });
+typedef $$PlaylistSongTableUpdateCompanionBuilder =
+    PlaylistSongCompanion Function({
+      Value<int> id,
+      Value<int> playlistId,
+      Value<String> songKey,
+      Value<String> songJson,
+      Value<DateTime> addedAt,
+    });
+
+final class $$PlaylistSongTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $PlaylistSongTable, PlaylistSongData> {
+  $$PlaylistSongTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $PlaylistTable _playlistIdTable(_$AppDatabase db) =>
+      db.playlist.createAlias(
+        $_aliasNameGenerator(db.playlistSong.playlistId, db.playlist.id),
+      );
+
+  $$PlaylistTableProcessedTableManager get playlistId {
+    final $_column = $_itemColumn<int>('playlist_id')!;
+
+    final manager = $$PlaylistTableTableManager(
+      $_db,
+      $_db.playlist,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_playlistIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$PlaylistSongTableFilterComposer
+    extends Composer<_$AppDatabase, $PlaylistSongTable> {
+  $$PlaylistSongTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get songKey => $composableBuilder(
+    column: $table.songKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get songJson => $composableBuilder(
+    column: $table.songJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get addedAt => $composableBuilder(
+    column: $table.addedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$PlaylistTableFilterComposer get playlistId {
+    final $$PlaylistTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.playlistId,
+      referencedTable: $db.playlist,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlaylistTableFilterComposer(
+            $db: $db,
+            $table: $db.playlist,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PlaylistSongTableOrderingComposer
+    extends Composer<_$AppDatabase, $PlaylistSongTable> {
+  $$PlaylistSongTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get songKey => $composableBuilder(
+    column: $table.songKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get songJson => $composableBuilder(
+    column: $table.songJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get addedAt => $composableBuilder(
+    column: $table.addedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$PlaylistTableOrderingComposer get playlistId {
+    final $$PlaylistTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.playlistId,
+      referencedTable: $db.playlist,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlaylistTableOrderingComposer(
+            $db: $db,
+            $table: $db.playlist,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PlaylistSongTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PlaylistSongTable> {
+  $$PlaylistSongTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get songKey =>
+      $composableBuilder(column: $table.songKey, builder: (column) => column);
+
+  GeneratedColumn<String> get songJson =>
+      $composableBuilder(column: $table.songJson, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get addedAt =>
+      $composableBuilder(column: $table.addedAt, builder: (column) => column);
+
+  $$PlaylistTableAnnotationComposer get playlistId {
+    final $$PlaylistTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.playlistId,
+      referencedTable: $db.playlist,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlaylistTableAnnotationComposer(
+            $db: $db,
+            $table: $db.playlist,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PlaylistSongTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PlaylistSongTable,
+          PlaylistSongData,
+          $$PlaylistSongTableFilterComposer,
+          $$PlaylistSongTableOrderingComposer,
+          $$PlaylistSongTableAnnotationComposer,
+          $$PlaylistSongTableCreateCompanionBuilder,
+          $$PlaylistSongTableUpdateCompanionBuilder,
+          (PlaylistSongData, $$PlaylistSongTableReferences),
+          PlaylistSongData,
+          PrefetchHooks Function({bool playlistId})
+        > {
+  $$PlaylistSongTableTableManager(_$AppDatabase db, $PlaylistSongTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PlaylistSongTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PlaylistSongTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PlaylistSongTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> playlistId = const Value.absent(),
+                Value<String> songKey = const Value.absent(),
+                Value<String> songJson = const Value.absent(),
+                Value<DateTime> addedAt = const Value.absent(),
+              }) => PlaylistSongCompanion(
+                id: id,
+                playlistId: playlistId,
+                songKey: songKey,
+                songJson: songJson,
+                addedAt: addedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int playlistId,
+                required String songKey,
+                required String songJson,
+                required DateTime addedAt,
+              }) => PlaylistSongCompanion.insert(
+                id: id,
+                playlistId: playlistId,
+                songKey: songKey,
+                songJson: songJson,
+                addedAt: addedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$PlaylistSongTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({playlistId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (playlistId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.playlistId,
+                                referencedTable: $$PlaylistSongTableReferences
+                                    ._playlistIdTable(db),
+                                referencedColumn: $$PlaylistSongTableReferences
+                                    ._playlistIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$PlaylistSongTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PlaylistSongTable,
+      PlaylistSongData,
+      $$PlaylistSongTableFilterComposer,
+      $$PlaylistSongTableOrderingComposer,
+      $$PlaylistSongTableAnnotationComposer,
+      $$PlaylistSongTableCreateCompanionBuilder,
+      $$PlaylistSongTableUpdateCompanionBuilder,
+      (PlaylistSongData, $$PlaylistSongTableReferences),
+      PlaylistSongData,
+      PrefetchHooks Function({bool playlistId})
+    >;
+typedef $$RecentPlayedTableCreateCompanionBuilder =
+    RecentPlayedCompanion Function({
+      Value<int> id,
+      required String songKey,
+      required String songJson,
+      required DateTime lastPlayedAt,
+    });
+typedef $$RecentPlayedTableUpdateCompanionBuilder =
+    RecentPlayedCompanion Function({
+      Value<int> id,
+      Value<String> songKey,
+      Value<String> songJson,
+      Value<DateTime> lastPlayedAt,
+    });
+
+class $$RecentPlayedTableFilterComposer
+    extends Composer<_$AppDatabase, $RecentPlayedTable> {
+  $$RecentPlayedTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get songKey => $composableBuilder(
+    column: $table.songKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get songJson => $composableBuilder(
+    column: $table.songJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastPlayedAt => $composableBuilder(
+    column: $table.lastPlayedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$RecentPlayedTableOrderingComposer
+    extends Composer<_$AppDatabase, $RecentPlayedTable> {
+  $$RecentPlayedTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get songKey => $composableBuilder(
+    column: $table.songKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get songJson => $composableBuilder(
+    column: $table.songJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastPlayedAt => $composableBuilder(
+    column: $table.lastPlayedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$RecentPlayedTableAnnotationComposer
+    extends Composer<_$AppDatabase, $RecentPlayedTable> {
+  $$RecentPlayedTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get songKey =>
+      $composableBuilder(column: $table.songKey, builder: (column) => column);
+
+  GeneratedColumn<String> get songJson =>
+      $composableBuilder(column: $table.songJson, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastPlayedAt => $composableBuilder(
+    column: $table.lastPlayedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$RecentPlayedTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $RecentPlayedTable,
+          RecentPlayedData,
+          $$RecentPlayedTableFilterComposer,
+          $$RecentPlayedTableOrderingComposer,
+          $$RecentPlayedTableAnnotationComposer,
+          $$RecentPlayedTableCreateCompanionBuilder,
+          $$RecentPlayedTableUpdateCompanionBuilder,
+          (
+            RecentPlayedData,
+            BaseReferences<_$AppDatabase, $RecentPlayedTable, RecentPlayedData>,
+          ),
+          RecentPlayedData,
+          PrefetchHooks Function()
+        > {
+  $$RecentPlayedTableTableManager(_$AppDatabase db, $RecentPlayedTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RecentPlayedTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RecentPlayedTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RecentPlayedTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> songKey = const Value.absent(),
+                Value<String> songJson = const Value.absent(),
+                Value<DateTime> lastPlayedAt = const Value.absent(),
+              }) => RecentPlayedCompanion(
+                id: id,
+                songKey: songKey,
+                songJson: songJson,
+                lastPlayedAt: lastPlayedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String songKey,
+                required String songJson,
+                required DateTime lastPlayedAt,
+              }) => RecentPlayedCompanion.insert(
+                id: id,
+                songKey: songKey,
+                songJson: songJson,
+                lastPlayedAt: lastPlayedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$RecentPlayedTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $RecentPlayedTable,
+      RecentPlayedData,
+      $$RecentPlayedTableFilterComposer,
+      $$RecentPlayedTableOrderingComposer,
+      $$RecentPlayedTableAnnotationComposer,
+      $$RecentPlayedTableCreateCompanionBuilder,
+      $$RecentPlayedTableUpdateCompanionBuilder,
+      (
+        RecentPlayedData,
+        BaseReferences<_$AppDatabase, $RecentPlayedTable, RecentPlayedData>,
+      ),
+      RecentPlayedData,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
   $AppDatabaseManager(this._db);
   $$SearchHistoryTableTableManager get searchHistory =>
       $$SearchHistoryTableTableManager(_db, _db.searchHistory);
+  $$PlaylistTableTableManager get playlist =>
+      $$PlaylistTableTableManager(_db, _db.playlist);
+  $$PlaylistSongTableTableManager get playlistSong =>
+      $$PlaylistSongTableTableManager(_db, _db.playlistSong);
+  $$RecentPlayedTableTableManager get recentPlayed =>
+      $$RecentPlayedTableTableManager(_db, _db.recentPlayed);
 }
 
 mixin _$SearchHistoryDaoMixin on DatabaseAccessor<AppDatabase> {
@@ -458,4 +2145,31 @@ class SearchHistoryDaoManager {
   SearchHistoryDaoManager(this._db);
   $$SearchHistoryTableTableManager get searchHistory =>
       $$SearchHistoryTableTableManager(_db.attachedDatabase, _db.searchHistory);
+}
+
+mixin _$PlaylistDaoMixin on DatabaseAccessor<AppDatabase> {
+  $PlaylistTable get playlist => attachedDatabase.playlist;
+  $PlaylistSongTable get playlistSong => attachedDatabase.playlistSong;
+  PlaylistDaoManager get managers => PlaylistDaoManager(this);
+}
+
+class PlaylistDaoManager {
+  final _$PlaylistDaoMixin _db;
+  PlaylistDaoManager(this._db);
+  $$PlaylistTableTableManager get playlist =>
+      $$PlaylistTableTableManager(_db.attachedDatabase, _db.playlist);
+  $$PlaylistSongTableTableManager get playlistSong =>
+      $$PlaylistSongTableTableManager(_db.attachedDatabase, _db.playlistSong);
+}
+
+mixin _$RecentPlayedDaoMixin on DatabaseAccessor<AppDatabase> {
+  $RecentPlayedTable get recentPlayed => attachedDatabase.recentPlayed;
+  RecentPlayedDaoManager get managers => RecentPlayedDaoManager(this);
+}
+
+class RecentPlayedDaoManager {
+  final _$RecentPlayedDaoMixin _db;
+  RecentPlayedDaoManager(this._db);
+  $$RecentPlayedTableTableManager get recentPlayed =>
+      $$RecentPlayedTableTableManager(_db.attachedDatabase, _db.recentPlayed);
 }

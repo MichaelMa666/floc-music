@@ -59,12 +59,14 @@ class AppDependencies {
     final prefs = await SharedPreferences.getInstance();
     final modePrefs = PlaybackModePreferences(prefs);
 
+    final db = await _openDatabase();
     final resolver = PlayUrlResolver(sdk: sdk, urlProvider: urlProvider);
 
     final audioHandler = await AudioService.init<FlocAudioHandler>(
       builder: () => FlocAudioHandler(
         resolver: resolver,
         modePreferences: modePrefs,
+        recentPlayedDao: db.recentPlayedDao,
       ),
       config: const AudioServiceConfig(
         androidNotificationChannelId: 'com.floc.music.channel',
@@ -73,8 +75,6 @@ class AppDependencies {
         androidStopForegroundOnPause: true,
       ),
     );
-
-    final db = await _openDatabase();
 
     return AppDependencies(
       dio: dio,
@@ -91,6 +91,8 @@ class AppDependencies {
     audioHandlerProvider.overrideWithValue(audioHandler),
     musicSdkProvider.overrideWithValue(sdk),
     searchHistoryDaoProvider.overrideWithValue(db.searchHistoryDao),
+    playlistDaoProvider.overrideWithValue(db.playlistDao),
+    recentPlayedDaoProvider.overrideWithValue(db.recentPlayedDao),
     modePreferencesProvider.overrideWithValue(modePrefs),
   ];
 }
@@ -114,4 +116,12 @@ final searchHistoryDaoProvider = Provider<SearchHistoryDao>(
 
 final modePreferencesProvider = Provider<PlaybackModePreferences>(
   (ref) => throw UnimplementedError('modePreferencesProvider must be overridden'),
+);
+
+final playlistDaoProvider = Provider<PlaylistDao>(
+  (ref) => throw UnimplementedError('playlistDaoProvider must be overridden'),
+);
+
+final recentPlayedDaoProvider = Provider<RecentPlayedDao>(
+  (ref) => throw UnimplementedError('recentPlayedDaoProvider must be overridden'),
 );

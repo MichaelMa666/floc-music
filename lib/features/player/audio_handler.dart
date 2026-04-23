@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:audio_service/audio_service.dart';
 import 'package:just_audio/just_audio.dart';
 
+import '../../core/storage/database.dart';
 import '../../music_sdk/types.dart';
 import 'mode_preferences.dart';
 import 'play_url_resolver.dart';
@@ -23,9 +24,11 @@ class FlocAudioHandler extends BaseAudioHandler with SeekHandler {
   FlocAudioHandler({
     required PlayUrlResolver resolver,
     required PlaybackModePreferences modePreferences,
+    RecentPlayedDao? recentPlayedDao,
     Quality defaultQuality = Quality.q320k,
   })  : _resolver = resolver,
         _modePrefs = modePreferences,
+        _recentDao = recentPlayedDao,
         _quality = defaultQuality {
     _wireJustAudioToAudioService();
   }
@@ -33,6 +36,7 @@ class FlocAudioHandler extends BaseAudioHandler with SeekHandler {
   final AudioPlayer _player = AudioPlayer();
   final PlayUrlResolver _resolver;
   final PlaybackModePreferences _modePrefs;
+  final RecentPlayedDao? _recentDao;
   final Quality _quality;
 
   PlaybackQueue? _queue;
@@ -69,6 +73,12 @@ class FlocAudioHandler extends BaseAudioHandler with SeekHandler {
       mediaItem.add(_toMediaItem(resolved.info));
       await _player.setUrl(resolved.url.url);
       await _player.play();
+      // Record into the 最近播放 table (dedup + 100-cap handled by DAO).
+      // Failure here is non-fatal — we just lose an entry on the recents
+      // carousel; playback continues.
+      try {
+        await _recentDao?.record(resolved.info);
+      } catch (_) {}
     } catch (e) {
       // Surface the error via playbackState's processingState so UI can show
       // a failure indicator, then stop so the user isn't left with a stale

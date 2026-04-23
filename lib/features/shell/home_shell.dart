@@ -72,7 +72,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
               controller: _tabs,
               children: [
                 SearchPage(onOpenPlayer: _openPlayer),
-                const LibraryPage(),
+                LibraryPage(onOpenPlayer: _openPlayer),
               ],
             ),
           ),

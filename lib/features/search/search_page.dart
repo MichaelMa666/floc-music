@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../music_sdk/types.dart';
 import '../bootstrap/dependencies.dart';
+import '../library/add_to_playlist_sheet.dart';
 import '../player/playback_queue.dart';
 import '../player/providers.dart';
 import 'search_providers.dart';
@@ -154,6 +155,7 @@ class _Results extends ConsumerWidget {
               if (!context.mounted) return;
               onOpenPlayer();
             },
+            onLongPress: () => _searchResultMenu(context, list[i]),
           ),
         );
       },
@@ -161,10 +163,42 @@ class _Results extends ConsumerWidget {
   }
 }
 
+Future<void> _searchResultMenu(BuildContext context, MusicInfo info) async {
+  final action = await showModalBottomSheet<String>(
+    context: context,
+    builder: (_) => SafeArea(
+      child: Wrap(
+        children: [
+          ListTile(
+            leading: const Icon(Icons.playlist_add),
+            title: const Text('加入收藏夹'),
+            onTap: () => Navigator.of(context).pop('add'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.download_outlined),
+            title: const Text('下载'),
+            subtitle: const Text('下载管理 M7 接入'),
+            onTap: () => Navigator.of(context).pop('download'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (!context.mounted) return;
+  if (action == 'add') {
+    await showAddToPlaylistSheet(context, info);
+  }
+}
+
 class _ResultTile extends StatelessWidget {
   final MusicInfo info;
   final VoidCallback onTap;
-  const _ResultTile({required this.info, required this.onTap});
+  final VoidCallback onLongPress;
+  const _ResultTile({
+    required this.info,
+    required this.onTap,
+    required this.onLongPress,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -183,6 +217,7 @@ class _ResultTile extends StatelessWidget {
       ),
       trailing: Text(durStr, style: Theme.of(context).textTheme.bodySmall),
       onTap: onTap,
+      onLongPress: onLongPress,
     );
   }
 
