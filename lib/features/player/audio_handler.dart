@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:audio_service/audio_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../../core/storage/database.dart';
@@ -71,7 +72,12 @@ class FlocAudioHandler extends BaseAudioHandler with SeekHandler {
         _updateQueue(q.replaceCurrent(resolved.info));
       }
       mediaItem.add(_toMediaItem(resolved.info));
-      await _player.setUrl(resolved.url.url);
+      if (kDebugMode) {
+        debugPrint(
+          '[audio_handler] play ${resolved.info.source.code}/${resolved.info.name}: ${resolved.url.url}',
+        );
+      }
+      await _setSource(resolved.url.url);
       await _player.play();
       // Record into the 最近播放 table (dedup + 100-cap handled by DAO).
       // Failure here is non-fatal — we just lose an entry on the recents
@@ -116,6 +122,29 @@ class FlocAudioHandler extends BaseAudioHandler with SeekHandler {
     await playCurrent();
   }
 
+  /// Stop playback and clear the queue. Broadcasts a null queue so the mini
+  /// player collapses and the queue-based UI goes back to its empty state.
+  Future<void> clearQueue() async {
+    await _player.stop();
+    _updateQueue(null);
+    mediaItem.add(null);
+  }
+
+  void _updateQueue(PlaybackQueue? queue) {
+    _queue = queue;
+    _queueController.add(queue);
+  }
+
+  /// Jump to a specific queue index (used by the queue bottom sheet).
+  Future<void> skipToIndex(int index) async {
+    final q = _queue;
+    if (q == null) return;
+    if (index < 0 || index >= q.items.length) return;
+    if (index == q.currentIndex) return;
+    _updateQueue(q.jumpTo(index));
+    await playCurrent();
+  }
+
   @override
   Future<void> skipToPrevious() async {
     final q = _queue;
@@ -137,9 +166,18 @@ class FlocAudioHandler extends BaseAudioHandler with SeekHandler {
     }
   }
 
-  void _updateQueue(PlaybackQueue queue) {
-    _queue = queue;
-    _queueController.add(queue);
+  /// Feed the just_audio player the right way for the URL scheme:
+  ///   - file:// → [setFilePath]. AVPlayer on iOS is fussy about file URLs
+  ///     passed through setUrl (throws -11829 on some paths), and
+  ///     [setFilePath] bypasses that by going through AVURLAsset directly.
+  ///   - anything else → [setUrl] as before.
+  Future<void> _setSource(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri != null && uri.scheme == 'file') {
+      await _player.setFilePath(uri.toFilePath());
+    } else {
+      await _player.setUrl(url);
+    }
   }
 
   // ---- just_audio → audio_service wiring -----------------------------------

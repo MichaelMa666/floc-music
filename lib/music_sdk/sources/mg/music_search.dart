@@ -114,7 +114,9 @@ class MgMusicSearch {
             if (f is! Map) continue;
             final q = _mapFormat(f['formatType']?.toString());
             if (q == null) continue;
-            final size = (f['asize'] as num?) ?? (f['isize'] as num?);
+            // mg sometimes returns asize/isize as "12345" (string) instead of
+            // a number. Coerce so the cast doesn't blow the whole response.
+            final size = _asNum(f['asize']) ?? _asNum(f['isize']);
             qualities.add(
               MusicQuality(
                 quality: q,
@@ -161,6 +163,12 @@ class MgMusicSearch {
     'HQ' => Quality.q320k,
     'SQ' => Quality.flac,
     'ZQ24' => Quality.flac24bit,
+    _ => null,
+  };
+
+  num? _asNum(Object? v) => switch (v) {
+    num n => n,
+    String s => num.tryParse(s),
     _ => null,
   };
 }

@@ -212,6 +212,16 @@ class MusicInfo {
     interval: interval ?? this.interval,
     meta: meta ?? this.meta,
   );
+
+  // [id] is "{source}_{songId}" which is stable and unique across sources,
+  // so use it as the identity. Riverpod family caches + Set dedup rely on
+  // this — two MusicInfo instances with the same id (from two loaders)
+  // should hit the same cache bucket.
+  @override
+  bool operator ==(Object other) => other is MusicInfo && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
 }
 
 // ---------------------------------------------------------------------------

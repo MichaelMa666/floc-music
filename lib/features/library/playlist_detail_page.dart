@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/toast/floc_toast.dart';
+import '../../core/ui/ios_action_sheet.dart';
 import '../../music_sdk/types.dart';
 import '../bootstrap/dependencies.dart';
 import '../player/playback_queue.dart';
 import '../player/providers.dart';
+import '../shared/song_row.dart';
 import 'library_providers.dart';
 
 /// Playlist detail. Tap a song → queue = the whole playlist, start at that
-/// song. Long-press → add to other playlist / remove from this list.
+/// song. Long-press → iOS action sheet: 从收藏夹移除并删除.
 class PlaylistDetailPage extends ConsumerWidget {
   final int playlistId;
   final String initialName;
@@ -26,23 +29,23 @@ class PlaylistDetailPage extends ConsumerWidget {
     WidgetRef ref,
     MusicInfo info,
   ) async {
-    final action = await showModalBottomSheet<String>(
+    final action = await showIOSActionSheet<String>(
       context: context,
-      builder: (_) => SafeArea(
-        child: Wrap(
-          children: [
-            ListTile(
-              leading: const Icon(Icons.delete_outline),
-              title: const Text('从收藏夹移除'),
-              onTap: () => Navigator.of(context).pop('remove'),
-            ),
-          ],
+      header: SongActionSheetHeader(song: info),
+      actions: const [
+        IOSActionSheetItem(
+          icon: Icons.delete_outline,
+          label: '从收藏夹移除并删除',
+          value: 'remove',
+          destructive: true,
         ),
-      ),
+      ],
     );
     if (!context.mounted) return;
     if (action == 'remove') {
       await ref.read(playlistDaoProvider).removeSong(playlistId, info.id);
+      if (!context.mounted) return;
+      FlocToast.show(context, message: '已从收藏夹移除并删除');
     }
   }
 
@@ -63,17 +66,11 @@ class PlaylistDetailPage extends ConsumerWidget {
           final list = [for (final e in entries) e.info];
           return ListView.separated(
             itemCount: entries.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
+            separatorBuilder: (_, _) => const SongRowDivider(),
             itemBuilder: (context, i) {
               final info = entries[i].info;
-              return ListTile(
-                leading: _thumb(context, info),
-                title: Text(info.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text(
-                  '${info.singer} · ${info.source.displayName}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+              return SongRow(
+                info: info,
                 onTap: () async {
                   final handler = ref.read(audioHandlerProvider);
                   await handler.loadQueue(
@@ -91,34 +88,6 @@ class PlaylistDetailPage extends ConsumerWidget {
             },
           );
         },
-      ),
-    );
-  }
-
-  Widget _thumb(BuildContext context, MusicInfo info) {
-    const size = 48.0;
-    final url = info.meta.picUrl;
-    if (url == null || url.isEmpty) {
-      return Container(
-        width: size,
-        height: size,
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        child: const Icon(Icons.music_note),
-      );
-    }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(4),
-      child: Image.network(
-        url,
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => Container(
-          width: size,
-          height: size,
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          child: const Icon(Icons.music_note),
-        ),
       ),
     );
   }

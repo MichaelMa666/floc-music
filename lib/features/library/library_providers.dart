@@ -22,8 +22,9 @@ final playlistSongsStreamProvider =
   return dao.watchSongs(id);
 });
 
-/// Which playlist ids already contain [songKey]. Used by the "add to
-/// playlist" bottom sheet to render check marks.
+/// Which playlist ids already contain [songKey]. Used by the add-to-playlist
+/// sheet to render check marks, and by the player page to decide whether to
+/// show a filled or outlined heart ("已收藏" = in at least one playlist).
 final playlistsContainingProvider =
     FutureProvider.family<Set<int>, String>((ref, songKey) {
   final dao = ref.watch(playlistDaoProvider);

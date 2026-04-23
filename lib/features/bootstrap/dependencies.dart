@@ -68,13 +68,7 @@ class AppDependencies {
     final modePrefs = PlaybackModePreferences(prefs);
     final settings = AppSettings(prefs);
 
-    // Read API base + request key from settings so a restart picks up changes
-    // from the 设置 page. Changes mid-session require relaunch.
-    final urlProvider = LxmusicApiProvider(
-      dio: dio,
-      baseUrl: settings.apiBaseUrl,
-      requestKey: settings.requestKey,
-    );
+    final urlProvider = LxmusicApiProvider(dio: dio);
     final sdk = MusicSdk(sources: sources, urlProvider: urlProvider);
 
     final db = await _openDatabase();

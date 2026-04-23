@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import 'api_source.dart';
 import 'matching/find_music.dart';
@@ -31,11 +32,16 @@ class MusicSdk {
   }) async {
     final trimmed = keyword.trim();
     if (trimmed.isEmpty) return const [];
-    final futures = sources.values.map(
-      (s) => s
+    final futures = sources.entries.map(
+      (e) => e.value
           .search(trimmed, page: page, limit: perSourceLimit, cancel: cancel)
           .then<SearchResult?>((r) => r)
-          .catchError((_) => null),
+          .catchError((err, st) {
+            if (kDebugMode) {
+              debugPrint('[searchAll] ${e.key.code} failed: $err');
+            }
+            return null;
+          }),
     );
     final results = await Future.wait(futures);
     return [

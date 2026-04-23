@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../core/storage/database.dart';
 import '../../music_sdk/types.dart';
@@ -24,16 +25,34 @@ class LocalFirstResolver implements PlayUrlResolver {
     final existing = await dao.findBySongKey(song.id);
     if (existing != null &&
         existing.status == DownloadStatus.done &&
-        existing.localPath != null &&
-        await File(existing.localPath!).exists()) {
-      return ResolvedUrl(
-        info: song,
-        url: MusicUrlInfo(
-          id: song.id,
-          url: Uri.file(existing.localPath!).toString(),
-          quality: existing.quality,
-        ),
-      );
+        existing.localPath != null) {
+      final file = File(existing.localPath!);
+      if (await file.exists()) {
+        // Guard against 0-byte / partial files the downloader may have left
+        // behind after a crash — the DB still says "done" but the payload is
+        // broken, so AVPlayer raises -11829 and the user hears nothing. If
+        // the file is obviously bad, skip local and fall through to network.
+        final size = await file.length();
+        if (size > 0) {
+          return ResolvedUrl(
+            info: song,
+            url: MusicUrlInfo(
+              id: song.id,
+              url: Uri.file(existing.localPath!).toString(),
+              quality: existing.quality,
+            ),
+          );
+        }
+        if (kDebugMode) {
+          debugPrint(
+            '[local_first] skipping zero-byte file for ${song.id}: ${existing.localPath}',
+          );
+        }
+      } else if (kDebugMode) {
+        debugPrint(
+          '[local_first] DB says done but file missing for ${song.id}: ${existing.localPath}',
+        );
+      }
     }
     return delegate.resolve(song, quality, cancel: cancel);
   }

@@ -2,10 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/storage/database.dart';
+import '../../core/theme/tokens.dart';
+import '../../core/toast/floc_toast.dart';
+import '../../core/ui/ios_action_sheet.dart';
 import '../../music_sdk/types.dart';
 import '../bootstrap/dependencies.dart';
+import '../player/mini_player.dart';
 import '../player/playback_queue.dart';
 import '../player/providers.dart';
+import '../settings/settings_page.dart';
 import 'add_to_playlist_sheet.dart';
 import 'library_providers.dart';
 import 'playlist_detail_page.dart';
@@ -41,24 +46,26 @@ class LibraryPage extends ConsumerWidget {
     WidgetRef ref,
     PlaylistData list,
   ) async {
-    final action = await showModalBottomSheet<String>(
+    final action = await showIOSActionSheet<String>(
       context: context,
-      builder: (_) => SafeArea(
-        child: Wrap(
-          children: [
-            ListTile(
-              leading: const Icon(Icons.edit),
-              title: const Text('重命名'),
-              onTap: () => Navigator.of(context).pop('rename'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline),
-              title: const Text('删除'),
-              onTap: () => Navigator.of(context).pop('delete'),
-            ),
-          ],
-        ),
+      header: ActionSheetHeader(
+        icon: Icons.folder_outlined,
+        title: list.name,
+        subtitle: '收藏夹',
       ),
+      actions: const [
+        IOSActionSheetItem(
+          icon: Icons.edit_outlined,
+          label: '重命名',
+          value: 'rename',
+        ),
+        IOSActionSheetItem(
+          icon: Icons.delete_outline,
+          label: '删除',
+          value: 'delete',
+          destructive: true,
+        ),
+      ],
     );
     if (!context.mounted) return;
     if (action == 'rename') {
@@ -72,24 +79,65 @@ class LibraryPage extends ConsumerWidget {
       }
     } else if (action == 'delete') {
       await ref.read(playlistDaoProvider).delete_(list.id);
+      if (!context.mounted) return;
+      FlocToast.show(context, message: '已删除"${list.name}"');
     }
+  }
+
+  Future<void> _playPlaylist(
+    BuildContext context,
+    WidgetRef ref,
+    PlaylistData list,
+    List<PlaylistEntry> songs,
+  ) async {
+    if (songs.isEmpty) return;
+    final infos = songs.map((e) => e.info).toList(growable: false);
+    await ref.read(audioHandlerProvider)
+        .loadQueue(PlaybackQueue.playlist(infos));
+    if (!context.mounted) return;
+    onOpenPlayer();
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      body: CustomScrollView(
+      appBar: AppBar(
+        title: const Text('我的'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: '设置',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const SettingsPage()),
+              );
+            },
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(child: _RecentRow(onOpenPlayer: onOpenPlayer)),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              padding: const EdgeInsets.fromLTRB(20, 18, 8, 10),
               child: Row(
                 children: [
-                  Text('收藏夹', style: Theme.of(context).textTheme.titleMedium),
+                  const Text(
+                    '收藏夹',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                      color: kTextPrimary,
+                      letterSpacing: -0.17,
+                    ),
+                  ),
                   const Spacer(),
                   IconButton(
-                    icon: const Icon(Icons.add),
+                    icon: const Icon(Icons.add, color: kAccent),
                     tooltip: '新建收藏夹',
                     onPressed: () => _createPlaylist(context, ref),
                   ),
@@ -128,11 +176,12 @@ class LibraryPage extends ConsumerWidget {
                     delegate: SliverChildBuilderDelegate(
                       (context, i) {
                         final list = all[i];
-                        return ListTile(
-                          leading: const Icon(Icons.folder_outlined),
-                          title: Text(list.name),
+                        return _PlaylistRow(
+                          list: list,
                           onTap: () => _openPlaylist(context, list),
                           onLongPress: () => _playlistMenu(context, ref, list),
+                          onPlay: (songs) =>
+                              _playPlaylist(context, ref, list, songs),
                         );
                       },
                       childCount: all.length,
@@ -143,6 +192,10 @@ class LibraryPage extends ConsumerWidget {
             },
           ),
           const SliverToBoxAdapter(child: SizedBox(height: 24)),
+        ],
+            ),
+          ),
+          MiniPlayer(onTap: onOpenPlayer),
         ],
       ),
     );
@@ -158,30 +211,30 @@ class _RecentRow extends ConsumerWidget {
     WidgetRef ref,
     MusicInfo info,
   ) async {
-    final action = await showModalBottomSheet<String>(
+    final action = await showIOSActionSheet<String>(
       context: context,
-      builder: (_) => SafeArea(
-        child: Wrap(
-          children: [
-            ListTile(
-              leading: const Icon(Icons.playlist_add),
-              title: const Text('加入收藏夹'),
-              onTap: () => Navigator.of(context).pop('add'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline),
-              title: const Text('从最近播放移除'),
-              onTap: () => Navigator.of(context).pop('remove'),
-            ),
-          ],
+      header: SongActionSheetHeader(song: info),
+      actions: const [
+        IOSActionSheetItem(
+          icon: Icons.playlist_add,
+          label: '加入收藏夹',
+          value: 'add',
         ),
-      ),
+        IOSActionSheetItem(
+          icon: Icons.delete_outline,
+          label: '从最近播放移除',
+          value: 'remove',
+          destructive: true,
+        ),
+      ],
     );
     if (!context.mounted) return;
     if (action == 'add') {
       await showAddToPlaylistSheet(context, info);
     } else if (action == 'remove') {
       await ref.read(recentPlayedDaoProvider).remove(info.id);
+      if (!context.mounted) return;
+      FlocToast.show(context, message: '已从最近播放移除');
     }
   }
 
@@ -193,15 +246,20 @@ class _RecentRow extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 10, 20, 10),
             child: Text(
               '最近播放',
-              style: Theme.of(context).textTheme.titleMedium,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+                color: kTextPrimary,
+                letterSpacing: -0.17,
+              ),
             ),
           ),
           SizedBox(
-            height: 150,
+            height: 164,
             child: async.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => Center(child: Text('加载失败：$e')),
@@ -210,15 +268,15 @@ class _RecentRow extends ConsumerWidget {
                   return const Center(
                     child: Text(
                       '还没有播放记录',
-                      style: TextStyle(color: Colors.grey),
+                      style: TextStyle(color: kTextSecondary),
                     ),
                   );
                 }
                 return ListView.separated(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
                   itemCount: entries.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  separatorBuilder: (_, _) => const SizedBox(width: 14),
                   itemBuilder: (context, i) {
                     final info = entries[i].info;
                     return _RecentCard(
@@ -266,23 +324,27 @@ class _RecentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final url = info.meta.picUrl;
-    return InkWell(
+    return GestureDetector(
       onTap: onTap,
       onLongPress: onLongPress,
+      behavior: HitTestBehavior.opaque,
       child: SizedBox(
         width: 108,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(10),
               child: url == null || url.isEmpty
                   ? Container(
                       width: 108,
                       height: 108,
-                      color:
-                          Theme.of(context).colorScheme.surfaceContainerHighest,
-                      child: const Icon(Icons.music_note, size: 48),
+                      color: kChipBg,
+                      child: const Icon(
+                        Icons.music_note,
+                        size: 36,
+                        color: kTextTertiary,
+                      ),
                     )
                   : Image.network(
                       url,
@@ -292,29 +354,147 @@ class _RecentCard extends StatelessWidget {
                       errorBuilder: (_, _, _) => Container(
                         width: 108,
                         height: 108,
-                        color: Theme.of(context)
-                            .colorScheme
-                            .surfaceContainerHighest,
-                        child: const Icon(Icons.music_note, size: 48),
+                        color: kChipBg,
+                        child: const Icon(
+                          Icons.music_note,
+                          size: 36,
+                          color: kTextTertiary,
+                        ),
                       ),
                     ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 8),
             Text(
               info.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: kTextPrimary,
+              ),
             ),
+            const SizedBox(height: 2),
             Text(
               info.singer,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+              style: const TextStyle(
+                fontSize: 11,
+                color: kTextSecondary,
+              ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 收藏夹行 — 72h, 56×56 cover placeholder, title + "N 首歌曲" subtitle,
+/// right-side circular accent-border play button. Matches docs/floc-music
+/// MyScreen playlist item.
+class _PlaylistRow extends ConsumerWidget {
+  final PlaylistData list;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+  final void Function(List<PlaylistEntry> songs) onPlay;
+
+  const _PlaylistRow({
+    required this.list,
+    required this.onTap,
+    required this.onLongPress,
+    required this.onPlay,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final songsAsync = ref.watch(playlistSongsStreamProvider(list.id));
+    final songs = songsAsync.valueOrNull ?? const <PlaylistEntry>[];
+    final count = songs.length;
+
+    return InkWell(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: SizedBox(
+        height: 64,
+        child: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          list.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
+                            color: kTextPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '$count 首歌曲',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: kTextSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _PlaylistPlayButton(
+                    enabled: count > 0,
+                    onPressed: () => onPlay(songs),
+                  ),
+                ],
+              ),
+            ),
+            const Positioned(
+              left: 20,
+              right: 20,
+              bottom: 0,
+              child: SizedBox(
+                height: 0.5,
+                child: ColoredBox(color: kHair),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PlaylistPlayButton extends StatelessWidget {
+  final bool enabled;
+  final VoidCallback onPressed;
+
+  const _PlaylistPlayButton({required this.enabled, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = enabled ? kAccent : kTextTertiary;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: enabled ? onPressed : null,
+      child: Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: color, width: 1.3),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.only(left: 2),
+          child: Icon(Icons.play_arrow, size: 18, color: color),
         ),
       ),
     );

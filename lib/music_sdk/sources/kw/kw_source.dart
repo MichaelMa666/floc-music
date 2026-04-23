@@ -4,6 +4,7 @@ import '../../types.dart';
 import '../source.dart';
 import 'lyric.dart';
 import 'music_search.dart';
+import 'pic.dart';
 import 'tip_search.dart';
 
 /// 酷我音乐 (kw) source.
@@ -13,11 +14,13 @@ class KwSource implements Source {
   final KwMusicSearch _search;
   final KwTipSearch _tipSearch;
   final KwLyric _lyric;
+  final KwPic _pic;
 
   KwSource(Dio dio)
       : _search = KwMusicSearch(dio),
         _tipSearch = KwTipSearch(dio),
-        _lyric = KwLyric(dio);
+        _lyric = KwLyric(dio),
+        _pic = KwPic(dio);
 
   @override
   MusicSource get id => MusicSource.kw;
@@ -46,6 +49,9 @@ class KwSource implements Source {
       _lyric.getLyric(info, cancel: cancel);
 
   @override
-  Future<String?> getPicUrl(MusicInfo info, {CancelToken? cancel}) async =>
-      info.meta.picUrl;
+  Future<String?> getPicUrl(MusicInfo info, {CancelToken? cancel}) async {
+    final existing = info.meta.picUrl;
+    if (existing != null && existing.isNotEmpty) return existing;
+    return _pic.getPic(info, cancel: cancel);
+  }
 }

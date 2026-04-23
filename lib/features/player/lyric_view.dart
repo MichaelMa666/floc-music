@@ -24,6 +24,15 @@ final currentLyricProvider =
   }
 });
 
+/// Parsed lyric lines for the current song. Recomputed only when the lyric
+/// itself changes, not on every position tick.
+final currentLyricLinesProvider = Provider.autoDispose<List<LrcLine>>((ref) {
+  final lyricAsync = ref.watch(currentLyricProvider);
+  final info = lyricAsync.valueOrNull;
+  if (info == null || info.lyric.trim().isEmpty) return const [];
+  return parseLrc(info.lyric);
+});
+
 /// Per-line highlighted lyric view. Auto-scrolls the current line to the
 /// vertical center; respects user scroll gestures for a short grace window
 /// before resuming auto-follow. Matches ui-spec.md §四 歌词显示.

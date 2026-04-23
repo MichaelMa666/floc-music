@@ -1,22 +1,90 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/storage/database.dart';
+import '../../core/toast/floc_toast.dart';
+import '../bootstrap/dependencies.dart';
 import '../library/library_page.dart';
 import '../player/mini_player.dart';
 import '../player/player_page.dart';
 import '../search/search_page.dart';
-import '../settings/settings_page.dart';
 
-/// Top-tab shell (Search / My Library) with a persistent mini-player docked
-/// at the bottom. Matches ui-spec.md §页面结构.
-class HomeShell extends StatefulWidget {
+/// Search-as-home shell. The top Search/Library tabs that used to live here
+/// are gone — 我的 is reached via the person button on the search header.
+/// Mini-player stays docked at the bottom above the home indicator.
+///
+/// Also subscribes to download completions globally so the "下载完成" toast
+/// fires no matter which page the user is on.
+class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
 
   @override
-  State<HomeShell> createState() => _HomeShellState();
+  ConsumerState<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 2, vsync: this);
+class _HomeShellState extends ConsumerState<HomeShell> {
+  StreamSubscription<List<DownloadEntry>>? _downloadsSub;
+  Set<String> _seenDone = const {};
+  Set<String> _seenFailed = const {};
+  bool _primed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Defer subscription to first frame so ref is usable.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _subscribe());
+  }
+
+  void _subscribe() {
+    final dao = ref.read(downloadDaoProvider);
+    _downloadsSub = dao.watchAll().listen(_onDownloadsChanged);
+  }
+
+  void _onDownloadsChanged(List<DownloadEntry> rows) {
+    // First emission primes the "already known" sets so we don't spam toasts
+    // for downloads completed in previous sessions.
+    if (!_primed) {
+      _seenDone = {
+        for (final r in rows)
+          if (r.status == DownloadStatus.done) r.info.id,
+      };
+      _seenFailed = {
+        for (final r in rows)
+          if (r.status == DownloadStatus.failed) r.info.id,
+      };
+      _primed = true;
+      return;
+    }
+
+    for (final row in rows) {
+      final id = row.info.id;
+      if (row.status == DownloadStatus.done && !_seenDone.contains(id)) {
+        _seenDone = {..._seenDone, id};
+        _seenFailed = _seenFailed.where((e) => e != id).toSet();
+        if (mounted) {
+          FlocToast.show(context, message: '${row.info.name} 下载完成');
+        }
+      } else if (row.status == DownloadStatus.failed &&
+          !_seenFailed.contains(id)) {
+        _seenFailed = {..._seenFailed, id};
+        if (mounted) {
+          FlocToast.show(
+            context,
+            message: '${row.info.name} 下载失败',
+            icon: Icons.error_outline,
+          );
+        }
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _downloadsSub?.cancel();
+    super.dispose();
+  }
 
   void _openPlayer() {
     Navigator.of(context).push(
@@ -36,50 +104,25 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     );
   }
 
-  @override
-  void dispose() {
-    _tabs.dispose();
-    super.dispose();
+  void _openLibrary() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => LibraryPage(onOpenPlayer: _openPlayer),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: TabBar(
-          controller: _tabs,
-          tabs: const [
-            Tab(text: '搜索'),
-            Tab(text: '我的库'),
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            Expanded(child: SearchPage(onOpenLibrary: _openLibrary)),
+            MiniPlayer(onTap: _openPlayer),
           ],
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings),
-            tooltip: '设置',
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const SettingsPage(),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: TabBarView(
-              controller: _tabs,
-              children: [
-                SearchPage(onOpenPlayer: _openPlayer),
-                LibraryPage(onOpenPlayer: _openPlayer),
-              ],
-            ),
-          ),
-          MiniPlayer(onTap: _openPlayer),
-        ],
       ),
     );
   }
