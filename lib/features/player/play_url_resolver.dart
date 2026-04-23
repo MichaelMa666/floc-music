@@ -14,25 +14,28 @@ class ResolvedUrl {
   const ResolvedUrl({required this.info, required this.url});
 }
 
-/// Resolves a playable URL for [song], falling back to other sources via
-/// [MusicSdk.findMusic] when the primary lookup fails.
+/// Resolves a playable URL. Implementations chain together:
+///   ProxyResolver   -> calls [MusicUrlProvider], falls back to findMusic
+///   LocalFirstResolver (M7) -> checks downloads table, delegates otherwise
+abstract class PlayUrlResolver {
+  Future<ResolvedUrl> resolve(
+    MusicInfo song,
+    Quality quality, {
+    CancelToken? cancel,
+  });
+}
+
+/// Default [PlayUrlResolver]: ask the configured [MusicUrlProvider]; on
+/// failure walk findMusic candidates and return the first that resolves.
 ///
-/// Mirrors lx-music `src/core/music/utils.ts:getOtherSource` (20-76) with
-/// a simpler contract: we just iterate findMusic results, return the first
-/// alternative whose URL lookup succeeds, and raise [UrlNotFoundException]
-/// when every avenue is exhausted.
-class PlayUrlResolver {
+/// Mirrors lx-music `src/core/music/utils.ts:getOtherSource`.
+class ProxyPlayUrlResolver implements PlayUrlResolver {
   final MusicSdk sdk;
   final MusicUrlProvider urlProvider;
 
-  const PlayUrlResolver({required this.sdk, required this.urlProvider});
+  const ProxyPlayUrlResolver({required this.sdk, required this.urlProvider});
 
-  /// Returns a [ResolvedUrl] pointing at a real stream URL. Throws
-  /// [UrlNotFoundException] when neither the primary song nor any findMusic
-  /// alternative yields a working URL.
-  ///
-  /// [CancelToken] propagates to every inner request so navigating away
-  /// aborts the whole chain.
+  @override
   Future<ResolvedUrl> resolve(
     MusicInfo song,
     Quality quality, {

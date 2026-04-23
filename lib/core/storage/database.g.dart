@@ -1180,6 +1180,665 @@ class RecentPlayedCompanion extends UpdateCompanion<RecentPlayedData> {
   }
 }
 
+class $DownloadTable extends Download
+    with TableInfo<$DownloadTable, DownloadData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DownloadTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _songKeyMeta = const VerificationMeta(
+    'songKey',
+  );
+  @override
+  late final GeneratedColumn<String> songKey = GeneratedColumn<String>(
+    'song_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL UNIQUE',
+  );
+  static const VerificationMeta _songJsonMeta = const VerificationMeta(
+    'songJson',
+  );
+  @override
+  late final GeneratedColumn<String> songJson = GeneratedColumn<String>(
+    'song_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _qualityCodeMeta = const VerificationMeta(
+    'qualityCode',
+  );
+  @override
+  late final GeneratedColumn<String> qualityCode = GeneratedColumn<String>(
+    'quality_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bytesMeta = const VerificationMeta('bytes');
+  @override
+  late final GeneratedColumn<int> bytes = GeneratedColumn<int>(
+    'bytes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _totalBytesMeta = const VerificationMeta(
+    'totalBytes',
+  );
+  @override
+  late final GeneratedColumn<int> totalBytes = GeneratedColumn<int>(
+    'total_bytes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _localPathMeta = const VerificationMeta(
+    'localPath',
+  );
+  @override
+  late final GeneratedColumn<String> localPath = GeneratedColumn<String>(
+    'local_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _errorMessageMeta = const VerificationMeta(
+    'errorMessage',
+  );
+  @override
+  late final GeneratedColumn<String> errorMessage = GeneratedColumn<String>(
+    'error_message',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _completedAtMeta = const VerificationMeta(
+    'completedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> completedAt = GeneratedColumn<DateTime>(
+    'completed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    songKey,
+    songJson,
+    status,
+    qualityCode,
+    bytes,
+    totalBytes,
+    localPath,
+    errorMessage,
+    createdAt,
+    completedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'downloads';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DownloadData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('song_key')) {
+      context.handle(
+        _songKeyMeta,
+        songKey.isAcceptableOrUnknown(data['song_key']!, _songKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_songKeyMeta);
+    }
+    if (data.containsKey('song_json')) {
+      context.handle(
+        _songJsonMeta,
+        songJson.isAcceptableOrUnknown(data['song_json']!, _songJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_songJsonMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('quality_code')) {
+      context.handle(
+        _qualityCodeMeta,
+        qualityCode.isAcceptableOrUnknown(
+          data['quality_code']!,
+          _qualityCodeMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_qualityCodeMeta);
+    }
+    if (data.containsKey('bytes')) {
+      context.handle(
+        _bytesMeta,
+        bytes.isAcceptableOrUnknown(data['bytes']!, _bytesMeta),
+      );
+    }
+    if (data.containsKey('total_bytes')) {
+      context.handle(
+        _totalBytesMeta,
+        totalBytes.isAcceptableOrUnknown(data['total_bytes']!, _totalBytesMeta),
+      );
+    }
+    if (data.containsKey('local_path')) {
+      context.handle(
+        _localPathMeta,
+        localPath.isAcceptableOrUnknown(data['local_path']!, _localPathMeta),
+      );
+    }
+    if (data.containsKey('error_message')) {
+      context.handle(
+        _errorMessageMeta,
+        errorMessage.isAcceptableOrUnknown(
+          data['error_message']!,
+          _errorMessageMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('completed_at')) {
+      context.handle(
+        _completedAtMeta,
+        completedAt.isAcceptableOrUnknown(
+          data['completed_at']!,
+          _completedAtMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  DownloadData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DownloadData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      songKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}song_key'],
+      )!,
+      songJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}song_json'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      qualityCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}quality_code'],
+      )!,
+      bytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}bytes'],
+      )!,
+      totalBytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}total_bytes'],
+      )!,
+      localPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}local_path'],
+      ),
+      errorMessage: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}error_message'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      completedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}completed_at'],
+      ),
+    );
+  }
+
+  @override
+  $DownloadTable createAlias(String alias) {
+    return $DownloadTable(attachedDatabase, alias);
+  }
+}
+
+class DownloadData extends DataClass implements Insertable<DownloadData> {
+  final int id;
+  final String songKey;
+  final String songJson;
+  final String status;
+  final String qualityCode;
+  final int bytes;
+  final int totalBytes;
+  final String? localPath;
+  final String? errorMessage;
+  final DateTime createdAt;
+  final DateTime? completedAt;
+  const DownloadData({
+    required this.id,
+    required this.songKey,
+    required this.songJson,
+    required this.status,
+    required this.qualityCode,
+    required this.bytes,
+    required this.totalBytes,
+    this.localPath,
+    this.errorMessage,
+    required this.createdAt,
+    this.completedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['song_key'] = Variable<String>(songKey);
+    map['song_json'] = Variable<String>(songJson);
+    map['status'] = Variable<String>(status);
+    map['quality_code'] = Variable<String>(qualityCode);
+    map['bytes'] = Variable<int>(bytes);
+    map['total_bytes'] = Variable<int>(totalBytes);
+    if (!nullToAbsent || localPath != null) {
+      map['local_path'] = Variable<String>(localPath);
+    }
+    if (!nullToAbsent || errorMessage != null) {
+      map['error_message'] = Variable<String>(errorMessage);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || completedAt != null) {
+      map['completed_at'] = Variable<DateTime>(completedAt);
+    }
+    return map;
+  }
+
+  DownloadCompanion toCompanion(bool nullToAbsent) {
+    return DownloadCompanion(
+      id: Value(id),
+      songKey: Value(songKey),
+      songJson: Value(songJson),
+      status: Value(status),
+      qualityCode: Value(qualityCode),
+      bytes: Value(bytes),
+      totalBytes: Value(totalBytes),
+      localPath: localPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(localPath),
+      errorMessage: errorMessage == null && nullToAbsent
+          ? const Value.absent()
+          : Value(errorMessage),
+      createdAt: Value(createdAt),
+      completedAt: completedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(completedAt),
+    );
+  }
+
+  factory DownloadData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DownloadData(
+      id: serializer.fromJson<int>(json['id']),
+      songKey: serializer.fromJson<String>(json['songKey']),
+      songJson: serializer.fromJson<String>(json['songJson']),
+      status: serializer.fromJson<String>(json['status']),
+      qualityCode: serializer.fromJson<String>(json['qualityCode']),
+      bytes: serializer.fromJson<int>(json['bytes']),
+      totalBytes: serializer.fromJson<int>(json['totalBytes']),
+      localPath: serializer.fromJson<String?>(json['localPath']),
+      errorMessage: serializer.fromJson<String?>(json['errorMessage']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      completedAt: serializer.fromJson<DateTime?>(json['completedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'songKey': serializer.toJson<String>(songKey),
+      'songJson': serializer.toJson<String>(songJson),
+      'status': serializer.toJson<String>(status),
+      'qualityCode': serializer.toJson<String>(qualityCode),
+      'bytes': serializer.toJson<int>(bytes),
+      'totalBytes': serializer.toJson<int>(totalBytes),
+      'localPath': serializer.toJson<String?>(localPath),
+      'errorMessage': serializer.toJson<String?>(errorMessage),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'completedAt': serializer.toJson<DateTime?>(completedAt),
+    };
+  }
+
+  DownloadData copyWith({
+    int? id,
+    String? songKey,
+    String? songJson,
+    String? status,
+    String? qualityCode,
+    int? bytes,
+    int? totalBytes,
+    Value<String?> localPath = const Value.absent(),
+    Value<String?> errorMessage = const Value.absent(),
+    DateTime? createdAt,
+    Value<DateTime?> completedAt = const Value.absent(),
+  }) => DownloadData(
+    id: id ?? this.id,
+    songKey: songKey ?? this.songKey,
+    songJson: songJson ?? this.songJson,
+    status: status ?? this.status,
+    qualityCode: qualityCode ?? this.qualityCode,
+    bytes: bytes ?? this.bytes,
+    totalBytes: totalBytes ?? this.totalBytes,
+    localPath: localPath.present ? localPath.value : this.localPath,
+    errorMessage: errorMessage.present ? errorMessage.value : this.errorMessage,
+    createdAt: createdAt ?? this.createdAt,
+    completedAt: completedAt.present ? completedAt.value : this.completedAt,
+  );
+  DownloadData copyWithCompanion(DownloadCompanion data) {
+    return DownloadData(
+      id: data.id.present ? data.id.value : this.id,
+      songKey: data.songKey.present ? data.songKey.value : this.songKey,
+      songJson: data.songJson.present ? data.songJson.value : this.songJson,
+      status: data.status.present ? data.status.value : this.status,
+      qualityCode: data.qualityCode.present
+          ? data.qualityCode.value
+          : this.qualityCode,
+      bytes: data.bytes.present ? data.bytes.value : this.bytes,
+      totalBytes: data.totalBytes.present
+          ? data.totalBytes.value
+          : this.totalBytes,
+      localPath: data.localPath.present ? data.localPath.value : this.localPath,
+      errorMessage: data.errorMessage.present
+          ? data.errorMessage.value
+          : this.errorMessage,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      completedAt: data.completedAt.present
+          ? data.completedAt.value
+          : this.completedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DownloadData(')
+          ..write('id: $id, ')
+          ..write('songKey: $songKey, ')
+          ..write('songJson: $songJson, ')
+          ..write('status: $status, ')
+          ..write('qualityCode: $qualityCode, ')
+          ..write('bytes: $bytes, ')
+          ..write('totalBytes: $totalBytes, ')
+          ..write('localPath: $localPath, ')
+          ..write('errorMessage: $errorMessage, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('completedAt: $completedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    songKey,
+    songJson,
+    status,
+    qualityCode,
+    bytes,
+    totalBytes,
+    localPath,
+    errorMessage,
+    createdAt,
+    completedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DownloadData &&
+          other.id == this.id &&
+          other.songKey == this.songKey &&
+          other.songJson == this.songJson &&
+          other.status == this.status &&
+          other.qualityCode == this.qualityCode &&
+          other.bytes == this.bytes &&
+          other.totalBytes == this.totalBytes &&
+          other.localPath == this.localPath &&
+          other.errorMessage == this.errorMessage &&
+          other.createdAt == this.createdAt &&
+          other.completedAt == this.completedAt);
+}
+
+class DownloadCompanion extends UpdateCompanion<DownloadData> {
+  final Value<int> id;
+  final Value<String> songKey;
+  final Value<String> songJson;
+  final Value<String> status;
+  final Value<String> qualityCode;
+  final Value<int> bytes;
+  final Value<int> totalBytes;
+  final Value<String?> localPath;
+  final Value<String?> errorMessage;
+  final Value<DateTime> createdAt;
+  final Value<DateTime?> completedAt;
+  const DownloadCompanion({
+    this.id = const Value.absent(),
+    this.songKey = const Value.absent(),
+    this.songJson = const Value.absent(),
+    this.status = const Value.absent(),
+    this.qualityCode = const Value.absent(),
+    this.bytes = const Value.absent(),
+    this.totalBytes = const Value.absent(),
+    this.localPath = const Value.absent(),
+    this.errorMessage = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.completedAt = const Value.absent(),
+  });
+  DownloadCompanion.insert({
+    this.id = const Value.absent(),
+    required String songKey,
+    required String songJson,
+    required String status,
+    required String qualityCode,
+    this.bytes = const Value.absent(),
+    this.totalBytes = const Value.absent(),
+    this.localPath = const Value.absent(),
+    this.errorMessage = const Value.absent(),
+    required DateTime createdAt,
+    this.completedAt = const Value.absent(),
+  }) : songKey = Value(songKey),
+       songJson = Value(songJson),
+       status = Value(status),
+       qualityCode = Value(qualityCode),
+       createdAt = Value(createdAt);
+  static Insertable<DownloadData> custom({
+    Expression<int>? id,
+    Expression<String>? songKey,
+    Expression<String>? songJson,
+    Expression<String>? status,
+    Expression<String>? qualityCode,
+    Expression<int>? bytes,
+    Expression<int>? totalBytes,
+    Expression<String>? localPath,
+    Expression<String>? errorMessage,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? completedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (songKey != null) 'song_key': songKey,
+      if (songJson != null) 'song_json': songJson,
+      if (status != null) 'status': status,
+      if (qualityCode != null) 'quality_code': qualityCode,
+      if (bytes != null) 'bytes': bytes,
+      if (totalBytes != null) 'total_bytes': totalBytes,
+      if (localPath != null) 'local_path': localPath,
+      if (errorMessage != null) 'error_message': errorMessage,
+      if (createdAt != null) 'created_at': createdAt,
+      if (completedAt != null) 'completed_at': completedAt,
+    });
+  }
+
+  DownloadCompanion copyWith({
+    Value<int>? id,
+    Value<String>? songKey,
+    Value<String>? songJson,
+    Value<String>? status,
+    Value<String>? qualityCode,
+    Value<int>? bytes,
+    Value<int>? totalBytes,
+    Value<String?>? localPath,
+    Value<String?>? errorMessage,
+    Value<DateTime>? createdAt,
+    Value<DateTime?>? completedAt,
+  }) {
+    return DownloadCompanion(
+      id: id ?? this.id,
+      songKey: songKey ?? this.songKey,
+      songJson: songJson ?? this.songJson,
+      status: status ?? this.status,
+      qualityCode: qualityCode ?? this.qualityCode,
+      bytes: bytes ?? this.bytes,
+      totalBytes: totalBytes ?? this.totalBytes,
+      localPath: localPath ?? this.localPath,
+      errorMessage: errorMessage ?? this.errorMessage,
+      createdAt: createdAt ?? this.createdAt,
+      completedAt: completedAt ?? this.completedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (songKey.present) {
+      map['song_key'] = Variable<String>(songKey.value);
+    }
+    if (songJson.present) {
+      map['song_json'] = Variable<String>(songJson.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (qualityCode.present) {
+      map['quality_code'] = Variable<String>(qualityCode.value);
+    }
+    if (bytes.present) {
+      map['bytes'] = Variable<int>(bytes.value);
+    }
+    if (totalBytes.present) {
+      map['total_bytes'] = Variable<int>(totalBytes.value);
+    }
+    if (localPath.present) {
+      map['local_path'] = Variable<String>(localPath.value);
+    }
+    if (errorMessage.present) {
+      map['error_message'] = Variable<String>(errorMessage.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (completedAt.present) {
+      map['completed_at'] = Variable<DateTime>(completedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DownloadCompanion(')
+          ..write('id: $id, ')
+          ..write('songKey: $songKey, ')
+          ..write('songJson: $songJson, ')
+          ..write('status: $status, ')
+          ..write('qualityCode: $qualityCode, ')
+          ..write('bytes: $bytes, ')
+          ..write('totalBytes: $totalBytes, ')
+          ..write('localPath: $localPath, ')
+          ..write('errorMessage: $errorMessage, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('completedAt: $completedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -1187,6 +1846,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $PlaylistTable playlist = $PlaylistTable(this);
   late final $PlaylistSongTable playlistSong = $PlaylistSongTable(this);
   late final $RecentPlayedTable recentPlayed = $RecentPlayedTable(this);
+  late final $DownloadTable download = $DownloadTable(this);
   late final SearchHistoryDao searchHistoryDao = SearchHistoryDao(
     this as AppDatabase,
   );
@@ -1194,6 +1854,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final RecentPlayedDao recentPlayedDao = RecentPlayedDao(
     this as AppDatabase,
   );
+  late final DownloadDao downloadDao = DownloadDao(this as AppDatabase);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1203,6 +1864,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     playlist,
     playlistSong,
     recentPlayed,
+    download,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -2121,6 +2783,322 @@ typedef $$RecentPlayedTableProcessedTableManager =
       RecentPlayedData,
       PrefetchHooks Function()
     >;
+typedef $$DownloadTableCreateCompanionBuilder =
+    DownloadCompanion Function({
+      Value<int> id,
+      required String songKey,
+      required String songJson,
+      required String status,
+      required String qualityCode,
+      Value<int> bytes,
+      Value<int> totalBytes,
+      Value<String?> localPath,
+      Value<String?> errorMessage,
+      required DateTime createdAt,
+      Value<DateTime?> completedAt,
+    });
+typedef $$DownloadTableUpdateCompanionBuilder =
+    DownloadCompanion Function({
+      Value<int> id,
+      Value<String> songKey,
+      Value<String> songJson,
+      Value<String> status,
+      Value<String> qualityCode,
+      Value<int> bytes,
+      Value<int> totalBytes,
+      Value<String?> localPath,
+      Value<String?> errorMessage,
+      Value<DateTime> createdAt,
+      Value<DateTime?> completedAt,
+    });
+
+class $$DownloadTableFilterComposer
+    extends Composer<_$AppDatabase, $DownloadTable> {
+  $$DownloadTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get songKey => $composableBuilder(
+    column: $table.songKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get songJson => $composableBuilder(
+    column: $table.songJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get qualityCode => $composableBuilder(
+    column: $table.qualityCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get bytes => $composableBuilder(
+    column: $table.bytes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get totalBytes => $composableBuilder(
+    column: $table.totalBytes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get localPath => $composableBuilder(
+    column: $table.localPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get errorMessage => $composableBuilder(
+    column: $table.errorMessage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DownloadTableOrderingComposer
+    extends Composer<_$AppDatabase, $DownloadTable> {
+  $$DownloadTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get songKey => $composableBuilder(
+    column: $table.songKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get songJson => $composableBuilder(
+    column: $table.songJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get qualityCode => $composableBuilder(
+    column: $table.qualityCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get bytes => $composableBuilder(
+    column: $table.bytes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get totalBytes => $composableBuilder(
+    column: $table.totalBytes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get localPath => $composableBuilder(
+    column: $table.localPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get errorMessage => $composableBuilder(
+    column: $table.errorMessage,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DownloadTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DownloadTable> {
+  $$DownloadTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get songKey =>
+      $composableBuilder(column: $table.songKey, builder: (column) => column);
+
+  GeneratedColumn<String> get songJson =>
+      $composableBuilder(column: $table.songJson, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get qualityCode => $composableBuilder(
+    column: $table.qualityCode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get bytes =>
+      $composableBuilder(column: $table.bytes, builder: (column) => column);
+
+  GeneratedColumn<int> get totalBytes => $composableBuilder(
+    column: $table.totalBytes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get localPath =>
+      $composableBuilder(column: $table.localPath, builder: (column) => column);
+
+  GeneratedColumn<String> get errorMessage => $composableBuilder(
+    column: $table.errorMessage,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$DownloadTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DownloadTable,
+          DownloadData,
+          $$DownloadTableFilterComposer,
+          $$DownloadTableOrderingComposer,
+          $$DownloadTableAnnotationComposer,
+          $$DownloadTableCreateCompanionBuilder,
+          $$DownloadTableUpdateCompanionBuilder,
+          (
+            DownloadData,
+            BaseReferences<_$AppDatabase, $DownloadTable, DownloadData>,
+          ),
+          DownloadData,
+          PrefetchHooks Function()
+        > {
+  $$DownloadTableTableManager(_$AppDatabase db, $DownloadTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DownloadTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DownloadTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DownloadTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> songKey = const Value.absent(),
+                Value<String> songJson = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String> qualityCode = const Value.absent(),
+                Value<int> bytes = const Value.absent(),
+                Value<int> totalBytes = const Value.absent(),
+                Value<String?> localPath = const Value.absent(),
+                Value<String?> errorMessage = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime?> completedAt = const Value.absent(),
+              }) => DownloadCompanion(
+                id: id,
+                songKey: songKey,
+                songJson: songJson,
+                status: status,
+                qualityCode: qualityCode,
+                bytes: bytes,
+                totalBytes: totalBytes,
+                localPath: localPath,
+                errorMessage: errorMessage,
+                createdAt: createdAt,
+                completedAt: completedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String songKey,
+                required String songJson,
+                required String status,
+                required String qualityCode,
+                Value<int> bytes = const Value.absent(),
+                Value<int> totalBytes = const Value.absent(),
+                Value<String?> localPath = const Value.absent(),
+                Value<String?> errorMessage = const Value.absent(),
+                required DateTime createdAt,
+                Value<DateTime?> completedAt = const Value.absent(),
+              }) => DownloadCompanion.insert(
+                id: id,
+                songKey: songKey,
+                songJson: songJson,
+                status: status,
+                qualityCode: qualityCode,
+                bytes: bytes,
+                totalBytes: totalBytes,
+                localPath: localPath,
+                errorMessage: errorMessage,
+                createdAt: createdAt,
+                completedAt: completedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DownloadTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DownloadTable,
+      DownloadData,
+      $$DownloadTableFilterComposer,
+      $$DownloadTableOrderingComposer,
+      $$DownloadTableAnnotationComposer,
+      $$DownloadTableCreateCompanionBuilder,
+      $$DownloadTableUpdateCompanionBuilder,
+      (
+        DownloadData,
+        BaseReferences<_$AppDatabase, $DownloadTable, DownloadData>,
+      ),
+      DownloadData,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -2133,6 +3111,8 @@ class $AppDatabaseManager {
       $$PlaylistSongTableTableManager(_db, _db.playlistSong);
   $$RecentPlayedTableTableManager get recentPlayed =>
       $$RecentPlayedTableTableManager(_db, _db.recentPlayed);
+  $$DownloadTableTableManager get download =>
+      $$DownloadTableTableManager(_db, _db.download);
 }
 
 mixin _$SearchHistoryDaoMixin on DatabaseAccessor<AppDatabase> {
@@ -2172,4 +3152,16 @@ class RecentPlayedDaoManager {
   RecentPlayedDaoManager(this._db);
   $$RecentPlayedTableTableManager get recentPlayed =>
       $$RecentPlayedTableTableManager(_db.attachedDatabase, _db.recentPlayed);
+}
+
+mixin _$DownloadDaoMixin on DatabaseAccessor<AppDatabase> {
+  $DownloadTable get download => attachedDatabase.download;
+  DownloadDaoManager get managers => DownloadDaoManager(this);
+}
+
+class DownloadDaoManager {
+  final _$DownloadDaoMixin _db;
+  DownloadDaoManager(this._db);
+  $$DownloadTableTableManager get download =>
+      $$DownloadTableTableManager(_db.attachedDatabase, _db.download);
 }

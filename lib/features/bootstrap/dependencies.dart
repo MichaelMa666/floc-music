@@ -19,6 +19,9 @@ import '../../music_sdk/sources/source.dart';
 import '../../music_sdk/sources/tx/tx_source.dart';
 import '../../music_sdk/sources/wy/wy_source.dart';
 import '../../music_sdk/types.dart';
+import '../download/cache_manager.dart';
+import '../download/download_scheduler.dart';
+import '../download/local_first_resolver.dart';
 import '../player/audio_handler.dart';
 import '../player/mode_preferences.dart';
 import '../player/play_url_resolver.dart';
@@ -33,6 +36,8 @@ class AppDependencies {
   final AppDatabase db;
   final SharedPreferences prefs;
   final PlaybackModePreferences modePrefs;
+  final DownloadScheduler downloader;
+  final CacheManager cache;
 
   AppDependencies({
     required this.dio,
@@ -41,6 +46,8 @@ class AppDependencies {
     required this.db,
     required this.prefs,
     required this.modePrefs,
+    required this.downloader,
+    required this.cache,
   });
 
   static Future<AppDependencies> create() async {
@@ -60,7 +67,19 @@ class AppDependencies {
     final modePrefs = PlaybackModePreferences(prefs);
 
     final db = await _openDatabase();
-    final resolver = PlayUrlResolver(sdk: sdk, urlProvider: urlProvider);
+    final downloadsDir = Directory('${(await getApplicationSupportDirectory()).path}/downloads');
+    final proxyResolver = ProxyPlayUrlResolver(sdk: sdk, urlProvider: urlProvider);
+    final resolver = LocalFirstResolver(
+      delegate: proxyResolver,
+      dao: db.downloadDao,
+    );
+    final downloader = DownloadScheduler(
+      dio: dio,
+      dao: db.downloadDao,
+      resolver: proxyResolver, // downloads should always hit the network
+      downloadsDir: downloadsDir,
+    );
+    final cache = CacheManager(dao: db.downloadDao, downloadsDir: downloadsDir);
 
     final audioHandler = await AudioService.init<FlocAudioHandler>(
       builder: () => FlocAudioHandler(
@@ -83,6 +102,8 @@ class AppDependencies {
       db: db,
       prefs: prefs,
       modePrefs: modePrefs,
+      downloader: downloader,
+      cache: cache,
     );
   }
 
@@ -93,7 +114,10 @@ class AppDependencies {
     searchHistoryDaoProvider.overrideWithValue(db.searchHistoryDao),
     playlistDaoProvider.overrideWithValue(db.playlistDao),
     recentPlayedDaoProvider.overrideWithValue(db.recentPlayedDao),
+    downloadDaoProvider.overrideWithValue(db.downloadDao),
     modePreferencesProvider.overrideWithValue(modePrefs),
+    downloadSchedulerProvider.overrideWithValue(downloader),
+    cacheManagerProvider.overrideWithValue(cache),
   ];
 }
 
@@ -124,4 +148,16 @@ final playlistDaoProvider = Provider<PlaylistDao>(
 
 final recentPlayedDaoProvider = Provider<RecentPlayedDao>(
   (ref) => throw UnimplementedError('recentPlayedDaoProvider must be overridden'),
+);
+
+final downloadDaoProvider = Provider<DownloadDao>(
+  (ref) => throw UnimplementedError('downloadDaoProvider must be overridden'),
+);
+
+final downloadSchedulerProvider = Provider<DownloadScheduler>(
+  (ref) => throw UnimplementedError('downloadSchedulerProvider must be overridden'),
+);
+
+final cacheManagerProvider = Provider<CacheManager>(
+  (ref) => throw UnimplementedError('cacheManagerProvider must be overridden'),
 );

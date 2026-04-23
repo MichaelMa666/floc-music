@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../music_sdk/types.dart';
 import '../bootstrap/dependencies.dart';
+import '../download/download_indicator.dart';
 import '../library/add_to_playlist_sheet.dart';
 import '../player/playback_queue.dart';
 import '../player/providers.dart';
@@ -155,7 +156,7 @@ class _Results extends ConsumerWidget {
               if (!context.mounted) return;
               onOpenPlayer();
             },
-            onLongPress: () => _searchResultMenu(context, list[i]),
+            onLongPress: () => _searchResultMenu(context, ref, list[i]),
           ),
         );
       },
@@ -163,7 +164,11 @@ class _Results extends ConsumerWidget {
   }
 }
 
-Future<void> _searchResultMenu(BuildContext context, MusicInfo info) async {
+Future<void> _searchResultMenu(
+  BuildContext context,
+  WidgetRef ref,
+  MusicInfo info,
+) async {
   final action = await showModalBottomSheet<String>(
     context: context,
     builder: (_) => SafeArea(
@@ -177,7 +182,6 @@ Future<void> _searchResultMenu(BuildContext context, MusicInfo info) async {
           ListTile(
             leading: const Icon(Icons.download_outlined),
             title: const Text('下载'),
-            subtitle: const Text('下载管理 M7 接入'),
             onTap: () => Navigator.of(context).pop('download'),
           ),
         ],
@@ -187,6 +191,12 @@ Future<void> _searchResultMenu(BuildContext context, MusicInfo info) async {
   if (!context.mounted) return;
   if (action == 'add') {
     await showAddToPlaylistSheet(context, info);
+  } else if (action == 'download') {
+    await ref.read(downloadSchedulerProvider).enqueue(info, Quality.q320k);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('已加入下载队列')),
+    );
   }
 }
 
@@ -215,7 +225,13 @@ class _ResultTile extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      trailing: Text(durStr, style: Theme.of(context).textTheme.bodySmall),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(durStr, style: Theme.of(context).textTheme.bodySmall),
+          DownloadIndicator(info: info),
+        ],
+      ),
       onTap: onTap,
       onLongPress: onLongPress,
     );

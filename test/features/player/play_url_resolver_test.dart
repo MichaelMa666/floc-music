@@ -66,7 +66,7 @@ void main() {
   test('happy path: primary song resolves directly', () async {
     final song = _info(MusicSource.wy, 'a');
     final provider = _FakeUrlProvider(urls: {song.id: _urlFor(song)});
-    final resolver = PlayUrlResolver(sdk: _FakeSdk(const []), urlProvider: provider);
+    final resolver = ProxyPlayUrlResolver(sdk: _FakeSdk(const []), urlProvider: provider);
 
     final r = await resolver.resolve(song, Quality.q320k);
     expect(r.info.id, song.id);
@@ -87,7 +87,7 @@ void main() {
       },
     );
 
-    final resolver = PlayUrlResolver(
+    final resolver = ProxyPlayUrlResolver(
       sdk: _FakeSdk([alt1, alt2]),
       urlProvider: provider,
     );
@@ -103,7 +103,7 @@ void main() {
     final provider = _FakeUrlProvider(
       errors: {song.id: const BlockedUrlException()},
     );
-    final resolver = PlayUrlResolver(
+    final resolver = ProxyPlayUrlResolver(
       sdk: _FakeSdk(const []),
       urlProvider: provider,
     );
@@ -125,7 +125,7 @@ void main() {
         alt2.id: const RateLimitedUrlException(),
       },
     );
-    final resolver = PlayUrlResolver(
+    final resolver = ProxyPlayUrlResolver(
       sdk: _FakeSdk([alt1, alt2]),
       urlProvider: provider,
     );
@@ -141,7 +141,7 @@ void main() {
     final provider = _FakeUrlProvider(
       errors: {song.id: const BlockedUrlException()},
     );
-    final resolver = PlayUrlResolver(
+    final resolver = ProxyPlayUrlResolver(
       sdk: _ThrowingSdk(),
       urlProvider: provider,
     );

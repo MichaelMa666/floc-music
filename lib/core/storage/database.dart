@@ -63,15 +63,39 @@ class RecentPlayed extends Table {
   String get tableName => 'recent_played';
 }
 
+/// Downloaded songs.
+///
+/// status values:
+///   - 'queued'      — waiting in the scheduler
+///   - 'downloading' — bytes are flowing (bytes/totalBytes populated)
+///   - 'done'        — localPath points at a real file
+///   - 'failed'      — last attempt threw; errorMessage has the reason
+class Download extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get songKey => text().customConstraint('NOT NULL UNIQUE')();
+  TextColumn get songJson => text()();
+  TextColumn get status => text()();
+  TextColumn get qualityCode => text()();
+  IntColumn get bytes => integer().withDefault(const Constant(0))();
+  IntColumn get totalBytes => integer().withDefault(const Constant(0))();
+  TextColumn get localPath => text().nullable()();
+  TextColumn get errorMessage => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get completedAt => dateTime().nullable()();
+
+  @override
+  String get tableName => 'downloads';
+}
+
 @DriftDatabase(
-  tables: [SearchHistory, Playlist, PlaylistSong, RecentPlayed],
-  daos: [SearchHistoryDao, PlaylistDao, RecentPlayedDao],
+  tables: [SearchHistory, Playlist, PlaylistSong, RecentPlayed, Download],
+  daos: [SearchHistoryDao, PlaylistDao, RecentPlayedDao, DownloadDao],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -79,12 +103,15 @@ class AppDatabase extends _$AppDatabase {
       await m.createAll();
     },
     onUpgrade: (m, from, to) async {
-      // v1 → v2: add playlist / playlist_song / recent_played. Existing
-      // search_history rows are untouched.
+      // v1 → v2: add playlist / playlist_song / recent_played.
       if (from < 2) {
         await m.createTable(playlist);
         await m.createTable(playlistSong);
         await m.createTable(recentPlayed);
+      }
+      // v2 → v3: add downloads table.
+      if (from < 3) {
+        await m.createTable(download);
       }
     },
     beforeOpen: (details) async {
@@ -109,6 +136,56 @@ class RecentEntry {
   final MusicInfo info;
   final DateTime lastPlayedAt;
   const RecentEntry({required this.rowId, required this.info, required this.lastPlayedAt});
+}
+
+/// Snapshot of a download row with the song hydrated. UI layer maps these
+/// into status icons (untouched / downloading / done / failed).
+class DownloadEntry {
+  final int rowId;
+  final MusicInfo info;
+  final DownloadStatus status;
+  final Quality quality;
+  final int bytes;
+  final int totalBytes;
+  final String? localPath;
+  final String? errorMessage;
+  final DateTime createdAt;
+  final DateTime? completedAt;
+
+  const DownloadEntry({
+    required this.rowId,
+    required this.info,
+    required this.status,
+    required this.quality,
+    required this.bytes,
+    required this.totalBytes,
+    required this.localPath,
+    required this.errorMessage,
+    required this.createdAt,
+    required this.completedAt,
+  });
+
+  double? get progress =>
+      totalBytes <= 0 ? null : (bytes / totalBytes).clamp(0.0, 1.0);
+}
+
+enum DownloadStatus { queued, downloading, done, failed }
+
+extension DownloadStatusX on DownloadStatus {
+  String get code => switch (this) {
+    DownloadStatus.queued => 'queued',
+    DownloadStatus.downloading => 'downloading',
+    DownloadStatus.done => 'done',
+    DownloadStatus.failed => 'failed',
+  };
+
+  static DownloadStatus fromCode(String code) => switch (code) {
+    'queued' => DownloadStatus.queued,
+    'downloading' => DownloadStatus.downloading,
+    'done' => DownloadStatus.done,
+    'failed' => DownloadStatus.failed,
+    _ => DownloadStatus.failed,
+  };
 }
 
 /// DAO for the 搜索历史 feature spec'd in docs/plan.md M3.
@@ -361,5 +438,126 @@ class RecentPlayedDao extends DatabaseAccessor<AppDatabase>
       }
     }
     return out;
+  }
+}
+
+/// Single source of truth for download state. The runtime scheduler (see
+/// features/download/) calls these to enqueue / update progress / mark done.
+@DriftAccessor(tables: [Download])
+class DownloadDao extends DatabaseAccessor<AppDatabase>
+    with _$DownloadDaoMixin {
+  DownloadDao(super.db);
+
+  Future<int> enqueue(MusicInfo info, Quality quality, {DateTime? now}) async {
+    final ts = now ?? DateTime.now();
+    // Re-enqueueing an existing (done / failed / downloading) row resets it.
+    return into(download).insert(
+      DownloadCompanion.insert(
+        songKey: info.id,
+        songJson: jsonEncode(musicInfoToJson(info)),
+        status: DownloadStatus.queued.code,
+        qualityCode: quality.code,
+        createdAt: ts,
+      ),
+      onConflict: DoUpdate(
+        (_) => DownloadCompanion(
+          status: Value(DownloadStatus.queued.code),
+          qualityCode: Value(quality.code),
+          errorMessage: const Value(null),
+          bytes: const Value(0),
+          totalBytes: const Value(0),
+          localPath: const Value(null),
+          completedAt: const Value(null),
+          createdAt: Value(ts),
+        ),
+        target: [download.songKey],
+      ),
+    );
+  }
+
+  Future<void> updateProgress(String songKey, int bytes, int totalBytes) =>
+      (update(download)..where((t) => t.songKey.equals(songKey))).write(
+        DownloadCompanion(
+          status: Value(DownloadStatus.downloading.code),
+          bytes: Value(bytes),
+          totalBytes: Value(totalBytes),
+        ),
+      );
+
+  Future<void> markDone(String songKey, String localPath, int totalBytes,
+      {DateTime? now}) =>
+      (update(download)..where((t) => t.songKey.equals(songKey))).write(
+        DownloadCompanion(
+          status: Value(DownloadStatus.done.code),
+          localPath: Value(localPath),
+          bytes: Value(totalBytes),
+          totalBytes: Value(totalBytes),
+          completedAt: Value(now ?? DateTime.now()),
+          errorMessage: const Value(null),
+        ),
+      );
+
+  Future<void> markFailed(String songKey, String reason) =>
+      (update(download)..where((t) => t.songKey.equals(songKey))).write(
+        DownloadCompanion(
+          status: Value(DownloadStatus.failed.code),
+          errorMessage: Value(reason),
+        ),
+      );
+
+  Future<void> remove(String songKey) async {
+    await (delete(download)..where((t) => t.songKey.equals(songKey))).go();
+  }
+
+  Future<DownloadEntry?> findBySongKey(String songKey) async {
+    final row = await (select(download)..where((t) => t.songKey.equals(songKey)))
+        .getSingleOrNull();
+    return row == null ? null : _decodeRow(row);
+  }
+
+  Stream<DownloadEntry?> watchBySongKey(String songKey) {
+    return (select(download)..where((t) => t.songKey.equals(songKey)))
+        .watchSingleOrNull()
+        .map((row) => row == null ? null : _decodeRow(row));
+  }
+
+  Stream<List<DownloadEntry>> watchAll() {
+    return (select(download)
+          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+        .watch()
+        .map((rows) => [for (final r in rows) _decodeRow(r)]);
+  }
+
+  /// Sum of the totalBytes of done / downloading rows. Used by the settings
+  /// page to display 缓存大小.
+  Future<int> totalBytesCached() async {
+    final rows = await (select(download)
+          ..where((t) => t.status.equals(DownloadStatus.done.code)))
+        .get();
+    return rows.fold<int>(0, (sum, r) => sum + (r.totalBytes));
+  }
+
+  Future<List<DownloadEntry>> listDone() async {
+    final rows = await (select(download)
+          ..where((t) => t.status.equals(DownloadStatus.done.code))
+          ..orderBy([(t) => OrderingTerm.desc(t.completedAt)]))
+        .get();
+    return [for (final r in rows) _decodeRow(r)];
+  }
+
+  DownloadEntry _decodeRow(DownloadData r) {
+    final info = musicInfoFromJson(jsonDecode(r.songJson) as Map<String, dynamic>);
+    return DownloadEntry(
+      rowId: r.id,
+      info: info,
+      status: DownloadStatusX.fromCode(r.status),
+      quality: QualityX.fromCode(r.qualityCode) ?? Quality.q320k,
+      bytes: r.bytes,
+      totalBytes: r.totalBytes,
+      localPath: r.localPath,
+      errorMessage: r.errorMessage,
+      createdAt: r.createdAt,
+      completedAt: r.completedAt,
+    );
   }
 }

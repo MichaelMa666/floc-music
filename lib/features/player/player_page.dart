@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../music_sdk/types.dart';
+import '../download/download_indicator.dart';
 import 'audio_handler.dart';
 import 'lyric_view.dart';
 import 'playback_queue.dart';
@@ -231,10 +232,16 @@ class _Controls extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          if (queue.allowsModeSwitch)
-            Center(
-              child: _ModeButton(mode: queue.mode, onChange: handler.setMode),
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              if (queue.allowsModeSwitch)
+                _ModeButton(mode: queue.mode, onChange: handler.setMode)
+              else
+                const SizedBox.shrink(),
+              DownloadIndicator(info: queue.current, size: 24),
+            ],
+          ),
         ],
       ),
     );
