@@ -25,6 +25,7 @@ dependencies:
   # Crypto / encoding
   crypto: ^3.0.5
   encrypt: ^5.0.3
+  pointycastle: ^3.9.1
   archive: ^3.6.1
 
   # Persistence
