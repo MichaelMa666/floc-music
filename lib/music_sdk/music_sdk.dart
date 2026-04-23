@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import 'api_source.dart';
+import 'matching/find_music.dart';
 import 'sources/source.dart';
 import 'types.dart';
 
@@ -70,16 +71,20 @@ class MusicSdk {
   }
 
   /// Cross-source fuzzy match. Returns candidate [MusicInfo]s from other
-  /// sources that correspond to the same song as [target].
+  /// sources that correspond to the same song as [target], ordered from most
+  /// to least likely.
   ///
-  /// Must mirror lx's `findMusic` (`src/utils/musicSdk/index.js:73-167`).
-  /// See docs/contract.md §6.2 for the full algorithm spec.
+  /// Mirrors lx's `findMusic` (`src/utils/musicSdk/index.js:73-167`).
+  /// See docs/contract.md §6.2 and [findMusicMatches] for the algorithm.
   Future<List<MusicInfo>> findMusic(
     MusicInfo target, {
     CancelToken? cancel,
   }) async {
-    // TODO(agent-a): implement in lib/music_sdk/matching/find_music.dart
-    // and delegate here. See contract.md §6.2 for the 9-tier priority spec.
-    throw UnimplementedError('findMusic: implement per contract.md §6.2');
+    final others = await searchOthers(
+      target,
+      perSourceLimit: 25,
+      cancel: cancel,
+    );
+    return findMusicMatches(target, others);
   }
 }
