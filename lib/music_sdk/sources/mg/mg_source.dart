@@ -2,22 +2,22 @@ import 'package:dio/dio.dart';
 
 import '../../types.dart';
 import '../source.dart';
+import 'lyric.dart';
 import 'music_search.dart';
 import 'tip_search.dart';
 
 /// 咪咕音乐 (mg) source.
 ///
 /// Mirrors lx-music `src/utils/musicSdk/mg/index.js`.
-///
-/// Lyric involves TEA decryption of MRC files (lx's `utils/mrc.js`) and is
-/// deferred to milestone M5 per docs/plan.md.
 class MgSource implements Source {
   final MgMusicSearch _search;
   final MgTipSearch _tipSearch;
+  final MgLyric _lyric;
 
   MgSource(Dio dio)
       : _search = MgMusicSearch(dio),
-        _tipSearch = MgTipSearch(dio);
+        _tipSearch = MgTipSearch(dio),
+        _lyric = MgLyric(dio);
 
   @override
   MusicSource get id => MusicSource.mg;
@@ -42,8 +42,8 @@ class MgSource implements Source {
       _tipSearch.tipSearch(keyword, cancel: cancel);
 
   @override
-  Future<LyricInfo> getLyric(MusicInfo info, {CancelToken? cancel}) async =>
-      LyricInfo.empty;
+  Future<LyricInfo> getLyric(MusicInfo info, {CancelToken? cancel}) =>
+      _lyric.getLyric(info, cancel: cancel);
 
   @override
   Future<String?> getPicUrl(MusicInfo info, {CancelToken? cancel}) async =>

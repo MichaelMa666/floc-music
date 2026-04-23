@@ -2,21 +2,22 @@ import 'package:dio/dio.dart';
 
 import '../../types.dart';
 import '../source.dart';
+import 'lyric.dart';
 import 'music_search.dart';
 import 'tip_search.dart';
 
 /// 网易云音乐 (wy) source.
 ///
 /// Mirrors lx-music `src/utils/musicSdk/wy/index.js`.
-///
-/// Lyric is M5 per docs/plan.md.
 class WySource implements Source {
   final WyMusicSearch _search;
   final WyTipSearch _tipSearch;
+  final WyLyric _lyric;
 
   WySource(Dio dio)
       : _search = WyMusicSearch(dio),
-        _tipSearch = WyTipSearch(dio);
+        _tipSearch = WyTipSearch(dio),
+        _lyric = WyLyric(dio);
 
   @override
   MusicSource get id => MusicSource.wy;
@@ -41,8 +42,8 @@ class WySource implements Source {
       _tipSearch.tipSearch(keyword, cancel: cancel);
 
   @override
-  Future<LyricInfo> getLyric(MusicInfo info, {CancelToken? cancel}) async =>
-      LyricInfo.empty;
+  Future<LyricInfo> getLyric(MusicInfo info, {CancelToken? cancel}) =>
+      _lyric.getLyric(info, cancel: cancel);
 
   @override
   Future<String?> getPicUrl(MusicInfo info, {CancelToken? cancel}) async =>

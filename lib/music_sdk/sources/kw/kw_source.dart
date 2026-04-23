@@ -2,23 +2,22 @@ import 'package:dio/dio.dart';
 
 import '../../types.dart';
 import '../source.dart';
+import 'lyric.dart';
 import 'music_search.dart';
 import 'tip_search.dart';
 
 /// 酷我音乐 (kw) source.
 ///
 /// Mirrors lx-music `src/utils/musicSdk/kw/index.js`.
-///
-/// Lyric + pic aren't implemented yet — those live in milestone M5 per
-/// docs/plan.md. kw lyric needs GB18030 decoding or a JSON-endpoint rewrite;
-/// stubbed for now.
 class KwSource implements Source {
   final KwMusicSearch _search;
   final KwTipSearch _tipSearch;
+  final KwLyric _lyric;
 
   KwSource(Dio dio)
       : _search = KwMusicSearch(dio),
-        _tipSearch = KwTipSearch(dio);
+        _tipSearch = KwTipSearch(dio),
+        _lyric = KwLyric(dio);
 
   @override
   MusicSource get id => MusicSource.kw;
@@ -43,8 +42,8 @@ class KwSource implements Source {
       _tipSearch.tipSearch(keyword, cancel: cancel);
 
   @override
-  Future<LyricInfo> getLyric(MusicInfo info, {CancelToken? cancel}) async =>
-      LyricInfo.empty;
+  Future<LyricInfo> getLyric(MusicInfo info, {CancelToken? cancel}) =>
+      _lyric.getLyric(info, cancel: cancel);
 
   @override
   Future<String?> getPicUrl(MusicInfo info, {CancelToken? cancel}) async =>

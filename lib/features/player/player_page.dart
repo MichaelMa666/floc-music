@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../music_sdk/types.dart';
 import 'audio_handler.dart';
+import 'lyric_view.dart';
 import 'playback_queue.dart';
 import 'providers.dart';
 
@@ -68,7 +69,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                   child: Padding(
                     padding: const EdgeInsets.all(24),
                     child: _showLyric
-                        ? const _LyricPlaceholder()
+                        ? const LyricView()
                         : _Cover(info: queue.current),
                   ),
                 ),
@@ -145,22 +146,6 @@ class _Cover extends StatelessWidget {
                   child: const Center(child: Icon(Icons.music_note, size: 96)),
                 ),
               ),
-      ),
-    );
-  }
-}
-
-class _LyricPlaceholder extends StatelessWidget {
-  const _LyricPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Text(
-        '歌词将在 M5 接入',
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
       ),
     );
   }

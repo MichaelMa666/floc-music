@@ -2,22 +2,22 @@ import 'package:dio/dio.dart';
 
 import '../../types.dart';
 import '../source.dart';
+import 'lyric.dart';
 import 'music_search.dart';
 import 'tip_search.dart';
 
 /// QQ 音乐 (tx) source.
 ///
 /// Mirrors lx-music `src/utils/musicSdk/tx/index.js`.
-///
-/// Lyric ported separately in M5 — it needs base64-decoded LRC + optional
-/// translation (see lx `tx/lyric.js`).
 class TxSource implements Source {
   final TxMusicSearch _search;
   final TxTipSearch _tipSearch;
+  final TxLyric _lyric;
 
   TxSource(Dio dio)
       : _search = TxMusicSearch(dio),
-        _tipSearch = TxTipSearch(dio);
+        _tipSearch = TxTipSearch(dio),
+        _lyric = TxLyric(dio);
 
   @override
   MusicSource get id => MusicSource.tx;
@@ -42,8 +42,8 @@ class TxSource implements Source {
       _tipSearch.tipSearch(keyword, cancel: cancel);
 
   @override
-  Future<LyricInfo> getLyric(MusicInfo info, {CancelToken? cancel}) async =>
-      LyricInfo.empty;
+  Future<LyricInfo> getLyric(MusicInfo info, {CancelToken? cancel}) =>
+      _lyric.getLyric(info, cancel: cancel);
 
   @override
   Future<String?> getPicUrl(MusicInfo info, {CancelToken? cancel}) async =>
