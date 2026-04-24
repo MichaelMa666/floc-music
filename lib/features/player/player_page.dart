@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/storage/database.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/toast/floc_toast.dart';
+import '../../core/ui/ios_action_sheet.dart';
 import '../../music_sdk/types.dart';
 import '../bootstrap/dependencies.dart';
 import '../download/download_indicator.dart';
@@ -674,6 +675,32 @@ class _ActionItem extends StatelessWidget {
   }
 }
 
+Future<void> _queueRowMenu(
+  BuildContext context,
+  FlocAudioHandler handler,
+  MusicInfo song,
+  int index,
+) async {
+  final action = await showIOSActionSheet<String>(
+    context: context,
+    header: SongActionSheetHeader(song: song),
+    actions: const [
+      IOSActionSheetItem(
+        icon: Icons.delete_outline,
+        label: '从队列中移除',
+        value: 'remove',
+        destructive: true,
+      ),
+    ],
+  );
+  if (!context.mounted) return;
+  if (action == 'remove') {
+    await handler.removeAt(index);
+    if (!context.mounted) return;
+    FlocToast.show(context, message: '已从队列中移除');
+  }
+}
+
 Future<void> _showQueueSheet(
   BuildContext context,
   PlaybackQueue queue,
@@ -775,6 +802,7 @@ Future<void> _showQueueSheet(
                         Navigator.of(context).pop();
                         await handler.skipToIndex(i);
                       },
+                      onLongPress: () => _queueRowMenu(context, handler, song, i),
                       child: Container(
                         height: 56,
                         padding: const EdgeInsets.symmetric(horizontal: 20),

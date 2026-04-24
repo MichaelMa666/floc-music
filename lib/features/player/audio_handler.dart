@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:audio_service/audio_service.dart';
-import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../../core/storage/database.dart';
@@ -72,11 +71,6 @@ class FlocAudioHandler extends BaseAudioHandler with SeekHandler {
         _updateQueue(q.replaceCurrent(resolved.info));
       }
       mediaItem.add(_toMediaItem(resolved.info));
-      if (kDebugMode) {
-        debugPrint(
-          '[audio_handler] play ${resolved.info.source.code}/${resolved.info.name}: ${resolved.url.url}',
-        );
-      }
       await _setSource(resolved.url.url);
       await _player.play();
       // Record into the 最近播放 table (dedup + 100-cap handled by DAO).
@@ -133,6 +127,25 @@ class FlocAudioHandler extends BaseAudioHandler with SeekHandler {
   void _updateQueue(PlaybackQueue? queue) {
     _queue = queue;
     _queueController.add(queue);
+  }
+
+  /// Remove a single song from the queue (long-press action in the queue
+  /// bottom sheet). Clears the whole queue if it was the last song; plays
+  /// the new current-index song if the removed one was the active track.
+  Future<void> removeAt(int index) async {
+    final q = _queue;
+    if (q == null) return;
+    if (index < 0 || index >= q.items.length) return;
+    final removingActive = index == q.currentIndex;
+    final updated = q.removeAt(index);
+    if (updated == null) {
+      await clearQueue();
+      return;
+    }
+    _updateQueue(updated);
+    if (removingActive) {
+      await playCurrent();
+    }
   }
 
   /// Jump to a specific queue index (used by the queue bottom sheet).

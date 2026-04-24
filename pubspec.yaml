@@ -40,6 +40,17 @@ dev_dependencies:
   flutter_lints: ^5.0.0
   build_runner: ^2.4.13
   drift_dev: ^2.20.2
+  flutter_launcher_icons: ^0.14.1
 
 flutter:
   uses-material-design: true
+
+# App launcher icon — run `dart run flutter_launcher_icons` to regenerate
+# after updating assets/icon/app_icon.png.
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/app_icon.png"
+  # Flatten transparent PNG against white for iOS (Apple rejects alpha in
+  # the 1024 AppStore icon).
+  remove_alpha_ios: true

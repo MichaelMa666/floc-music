@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 
 import '../../core/storage/database.dart';
 import '../../music_sdk/types.dart';
@@ -43,15 +42,6 @@ class LocalFirstResolver implements PlayUrlResolver {
             ),
           );
         }
-        if (kDebugMode) {
-          debugPrint(
-            '[local_first] skipping zero-byte file for ${song.id}: ${existing.localPath}',
-          );
-        }
-      } else if (kDebugMode) {
-        debugPrint(
-          '[local_first] DB says done but file missing for ${song.id}: ${existing.localPath}',
-        );
       }
     }
     return delegate.resolve(song, quality, cancel: cancel);

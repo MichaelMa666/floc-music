@@ -1,5 +1,4 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 
 import '../../types.dart';
 
@@ -31,22 +30,12 @@ class KwPic {
         options: Options(responseType: ResponseType.plain),
         cancelToken: cancel,
       );
-      final raw = resp.data;
-      final body = raw?.trim();
-      if (kDebugMode) {
-        final preview = body == null
-            ? '(null)'
-            : (body.length > 140 ? '${body.substring(0, 140)}…' : body);
-        debugPrint(
-          '[kw/pic] ${info.name} id=${info.meta.songId} '
-          'status=${resp.statusCode} → $preview',
-        );
-      }
+      final body = resp.data?.trim();
       if (body == null || body.isEmpty) return null;
       final firstHttp = body.indexOf('http');
       if (firstHttp < 0) return null;
-      // trim trailing whitespace / extra chars (sometimes the server returns
-      // `url\n` or CSS-wrapped text)
+      // Trim trailing whitespace / extra chars — the server sometimes returns
+      // `url\n` or CSS-wrapped text.
       final urlEnd = body.indexOf(RegExp(r'[\s"<]'), firstHttp);
       final url = urlEnd < 0
           ? body.substring(firstHttp)
@@ -54,14 +43,8 @@ class KwPic {
       return url.isEmpty ? null : url;
     } on DioException catch (e) {
       if (CancelToken.isCancel(e)) rethrow;
-      if (kDebugMode) {
-        debugPrint('[kw/pic] dio error for ${info.name}: ${e.message}');
-      }
       return null;
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('[kw/pic] unexpected error for ${info.name}: $e');
-      }
+    } catch (_) {
       return null;
     }
   }

@@ -1,5 +1,4 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 
 import '../../internal/format.dart';
 import '../../types.dart';
@@ -63,14 +62,6 @@ class KgMusicSearch {
         final list = _handleResult(rawList);
         final total = (data['total'] as num?)?.toInt() ?? list.length;
         final allPage = limit > 0 ? (total / limit).ceil() : 1;
-        if (kDebugMode && list.isEmpty) {
-          debugPrint(
-            '[kg] empty result for "$keyword": '
-            'total=$total rawListLen=${rawList.length} '
-            'errorCode=$errorCode data.keys=${data.keys.toList()} '
-            'firstRaw=${rawList.isEmpty ? "(none)" : rawList.first}',
-          );
-        }
         return SearchResult(
           source: MusicSource.kg,
           list: list,

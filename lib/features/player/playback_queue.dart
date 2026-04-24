@@ -150,6 +150,38 @@ class PlaybackQueue {
     return _copy(currentIndex: index);
   }
 
+  /// Drop the item at [index]. Returns the new queue, or `null` if the
+  /// queue would become empty (the caller should treat that as "clear").
+  ///
+  /// Index fix-up:
+  ///   - removing before [currentIndex] → shift down by one
+  ///   - removing after [currentIndex]  → currentIndex stays
+  ///   - removing the active item       → the next item slides into the
+  ///     same position and keeps playing (wrapping to 0 if it was last)
+  PlaybackQueue? removeAt(int index) {
+    if (index < 0 || index >= items.length) {
+      throw RangeError.index(index, items, 'index');
+    }
+    if (items.length == 1) return null;
+    final next = [...items]..removeAt(index);
+    int newCurrent;
+    if (index < currentIndex) {
+      newCurrent = currentIndex - 1;
+    } else if (index > currentIndex) {
+      newCurrent = currentIndex;
+    } else {
+      // Removing the active item — currentIndex now points at the song
+      // that slid down. If we removed the last one, wrap to start.
+      newCurrent = currentIndex >= next.length ? 0 : currentIndex;
+    }
+    return PlaybackQueue._(
+      source: source,
+      items: List.unmodifiable(next),
+      currentIndex: newCurrent,
+      mode: mode,
+    );
+  }
+
   /// Swap the currently-playing item with [replacement].
   ///
   /// Used when [PlayUrlResolver] falls back to a cross-source alternative:

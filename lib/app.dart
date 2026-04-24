@@ -26,6 +26,7 @@ class FlocMusicApp extends StatelessWidget {
 
     return MaterialApp(
       title: 'Floc Music',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: base,

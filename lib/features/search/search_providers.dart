@@ -1,5 +1,4 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/async/debounced_tip_search.dart';
@@ -29,18 +28,6 @@ final searchResultsProvider =
   final cancel = CancelToken();
   ref.onDispose(() => cancel.cancel('disposed'));
   final bucket = await sdk.searchAll(trimmed, cancel: cancel);
-  if (kDebugMode) {
-    final foundCodes = {for (final sr in bucket) sr.source.code};
-    final missing = MusicSource.values
-        .where((s) => !foundCodes.contains(s.code))
-        .map((s) => s.code)
-        .toList();
-    debugPrint(
-      '[searchAll] "$trimmed" → '
-      '${bucket.map((sr) => "${sr.source.code}:${sr.list.length}").join(", ")}'
-      '${missing.isEmpty ? "" : "  [missing: ${missing.join(",")}]"}',
-    );
-  }
 
   final perSource = <List<MusicInfo>>[
     for (final sr in bucket)
