@@ -6,8 +6,12 @@ import '../../music_sdk/types.dart';
 import '../bootstrap/dependencies.dart';
 import 'providers.dart';
 
-/// Lyric fetched from the source, cached per song-id, refreshed when the
-/// queue's current song changes.
+/// Lyric for the currently-playing song. Resolution order:
+///   1. the song's native source (primary)
+///   2. findMusic fallback — same song on another platform's catalog
+///
+/// Some sources (kw especially) can 403 their mobile lyric endpoint for
+/// certain tracks; the cross-source fallback keeps the player useful.
 final currentLyricProvider =
     FutureProvider.autoDispose<LyricInfo>((ref) async {
   final queueAsync = ref.watch(playbackQueueProvider);
@@ -17,11 +21,25 @@ final currentLyricProvider =
   final sdk = ref.watch(musicSdkProvider);
   final source = sdk.sources[song.source];
   if (source == null) return LyricInfo.empty;
+
   try {
-    return await source.getLyric(song);
-  } catch (_) {
-    return LyricInfo.empty;
-  }
+    final direct = await source.getLyric(song);
+    if (direct.lyric.trim().isNotEmpty) return direct;
+  } catch (_) {}
+
+  try {
+    final alts = await sdk.findMusic(song);
+    for (final alt in alts) {
+      final altSrc = sdk.sources[alt.source];
+      if (altSrc == null) continue;
+      try {
+        final lr = await altSrc.getLyric(alt);
+        if (lr.lyric.trim().isNotEmpty) return lr;
+      } catch (_) {}
+    }
+  } catch (_) {}
+
+  return LyricInfo.empty;
 });
 
 /// Parsed lyric lines for the current song. Recomputed only when the lyric

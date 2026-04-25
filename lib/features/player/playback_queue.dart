@@ -182,6 +182,20 @@ class PlaybackQueue {
     );
   }
 
+  /// Append [song] to the end of the queue and jump to it. Used when the
+  /// user taps a search result while something else is already playing —
+  /// we don't want to wipe the queue, just slide the new song in and play
+  /// it. The queue's [source] and [mode] are preserved.
+  PlaybackQueue appendAndJump(MusicInfo song) {
+    final next = [...items, song];
+    return PlaybackQueue._(
+      source: source,
+      items: List.unmodifiable(next),
+      currentIndex: next.length - 1,
+      mode: mode,
+    );
+  }
+
   /// Swap the currently-playing item with [replacement].
   ///
   /// Used when [PlayUrlResolver] falls back to a cross-source alternative:

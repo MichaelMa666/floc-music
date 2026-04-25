@@ -8,7 +8,9 @@ plugins {
 android {
     namespace = "com.floc.floc_music"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    // audio_service / just_audio / sqlite3_flutter_libs etc. all require
+    // NDK 27+. Pin explicitly so Gradle doesn't pick the older default.
+    ndkVersion = "27.0.12077973"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -32,8 +34,9 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
+            // Personal app, no Play Store — debug keystore is fine. If you
+            // lose the debug keystore, Flutter regenerates it on next build;
+            // you just reinstall the APK (uninstall first).
             signingConfig = signingConfigs.getByName("debug")
         }
     }

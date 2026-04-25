@@ -167,6 +167,13 @@ class WyMusicSearch {
         ? null
         : Duration(milliseconds: dtMs);
 
+    // `fee != 0` ⇒ VIP / album-only / paid track. The lxmusicapi proxy
+    // (without VIP cookies) only returns a 30-second preview for these,
+    // so flag the song so the resolver can hop to a non-wy source first.
+    final fee = (item['fee'] as num?)?.toInt() ?? 0;
+    final noCopy = item['noCopyrightRcmd'];
+    final vipOnly = fee != 0 || noCopy != null;
+
     return MusicInfo(
       id: MusicInfo.buildId(MusicSource.wy, songId),
       name: decodeName(item['name']?.toString()),
@@ -179,6 +186,7 @@ class WyMusicSearch {
         albumId: albumId,
         picUrl: picUrl == null || picUrl.isEmpty ? null : picUrl,
         qualities: reversed,
+        vipOnly: vipOnly,
       ),
     );
   }

@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/storage/database.dart';
@@ -114,7 +116,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final scaffold = Scaffold(
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -125,5 +127,21 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         ),
       ),
     );
+    // On Android, system-back at the root would call finish() and kill the
+    // process (and with it the player). Intercept root-level pop and ask
+    // the platform to just push us to the background instead.
+    if (Platform.isAndroid) {
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) async {
+          if (didPop) return;
+          await _appChannel.invokeMethod('moveToBackground');
+        },
+        child: scaffold,
+      );
+    }
+    return scaffold;
   }
 }
+
+const MethodChannel _appChannel = MethodChannel('floc_music/app');

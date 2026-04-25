@@ -60,6 +60,31 @@ class FlocAudioHandler extends BaseAudioHandler with SeekHandler {
     await playCurrent();
   }
 
+  /// Tap a song from search → add it to the existing queue and play it.
+  ///
+  /// If nothing is playing yet, we create a single-song search queue like
+  /// before. If a queue already exists, the song is appended to the end
+  /// (keeping history for prev/next) and we jump to it. If the same song
+  /// is already in the queue we just jump — no duplicates.
+  Future<void> enqueueAndPlay(MusicInfo song) async {
+    final q = _queue;
+    if (q == null) {
+      await loadQueue(PlaybackQueue.search(song));
+      return;
+    }
+    final existing = q.items.indexWhere((e) => e.id == song.id);
+    if (existing >= 0) {
+      if (existing == q.currentIndex) {
+        await playCurrent();
+        return;
+      }
+      _updateQueue(q.jumpTo(existing));
+    } else {
+      _updateQueue(q.appendAndJump(song));
+    }
+    await playCurrent();
+  }
+
   /// (Re)fetch the URL for [queue.current] and start playback. Used after
   /// load, after next/prev, and after on-track-ended.
   Future<void> playCurrent() async {

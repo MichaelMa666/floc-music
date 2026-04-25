@@ -25,6 +25,16 @@ class KwLyric {
         Uri.parse(_endpoint).replace(
           queryParameters: {'musicId': info.meta.songId},
         ),
+        options: Options(
+          headers: const {
+            // Kuwo's mobile JSON endpoints 403 without a same-origin Referer
+            // and a mobile-ish UA.
+            'Referer': 'http://m.kuwo.cn/',
+            'User-Agent':
+                'Mozilla/5.0 (iPhone; CPU iPhone OS 13_2_3 like Mac OS X) '
+                'AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148',
+          },
+        ),
         cancelToken: cancel,
       );
       final body = resp.data;

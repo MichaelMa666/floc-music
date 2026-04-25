@@ -7,7 +7,6 @@ import '../../core/ui/ios_action_sheet.dart';
 import '../../music_sdk/types.dart';
 import '../bootstrap/dependencies.dart';
 import '../library/add_to_playlist_sheet.dart';
-import '../player/playback_queue.dart';
 import '../player/providers.dart';
 import '../shared/song_row.dart';
 import 'search_providers.dart';
@@ -368,7 +367,7 @@ class _Results extends ConsumerWidget {
             info: list[i],
             onTap: () async {
               final handler = ref.read(audioHandlerProvider);
-              await handler.loadQueue(PlaybackQueue.search(list[i]));
+              await handler.enqueueAndPlay(list[i]);
             },
             onLongPress: () => _searchResultMenu(context, ref, list[i]),
           ),

@@ -41,23 +41,44 @@ class ProxyPlayUrlResolver implements PlayUrlResolver {
     Quality quality, {
     CancelToken? cancel,
   }) async {
+    // For wy songs flagged VIP-only, the proxy only returns a 30s preview.
+    // Try findMusic alternatives first; only fall back to wy's stub if no
+    // other source has the song (so the user at least gets the preview).
+    final preferAlt = song.source == MusicSource.wy &&
+        song.meta is MusicInfoMetaOnline &&
+        (song.meta as MusicInfoMetaOnline).vipOnly;
+    if (preferAlt) {
+      final alt = await _resolveFromAlternatives(song, quality, cancel);
+      if (alt != null) return alt;
+    }
+
     try {
       final url = await urlProvider.getUrl(song, quality, cancel: cancel);
       return ResolvedUrl(info: song, url: url);
     } on MusicUrlException catch (primary) {
-      final alternatives = await _safeFindMusic(song, cancel);
-      for (final alt in alternatives) {
-        try {
-          final url = await urlProvider.getUrl(alt, quality, cancel: cancel);
-          return ResolvedUrl(info: alt, url: url);
-        } on MusicUrlException {
-          continue;
-        }
-      }
+      final alt = await _resolveFromAlternatives(song, quality, cancel);
+      if (alt != null) return alt;
       throw UrlNotFoundException(
         'all sources exhausted (primary: ${primary.runtimeType})',
       );
     }
+  }
+
+  Future<ResolvedUrl?> _resolveFromAlternatives(
+    MusicInfo song,
+    Quality quality,
+    CancelToken? cancel,
+  ) async {
+    final alts = await _safeFindMusic(song, cancel);
+    for (final alt in alts) {
+      try {
+        final url = await urlProvider.getUrl(alt, quality, cancel: cancel);
+        return ResolvedUrl(info: alt, url: url);
+      } on MusicUrlException {
+        continue;
+      }
+    }
+    return null;
   }
 
   Future<List<MusicInfo>> _safeFindMusic(MusicInfo song, CancelToken? cancel) async {

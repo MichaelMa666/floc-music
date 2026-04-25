@@ -1,44 +1,41 @@
 import 'package:dio/dio.dart';
 
 import '../../types.dart';
-import 'crypto.dart';
 
-/// 网易云 (wy) lyric endpoint. EAPI-signed POST.
+/// 网易云 (wy) lyric endpoint.
 ///
-/// Mirrors lx-music `src/utils/musicSdk/wy/lyric.js` but keeps it simple:
-/// we ship the plain LRC from body.lrc.lyric plus the translation
-/// (body.tlyric.lyric) and romanization (body.romalrc.lyric). The per-word
-/// `yrc` (逐字) format is not parsed here — M5 scope is per-line.
+/// Uses the public GET endpoint instead of the EAPI POST flow we tried
+/// before — same payload, no crypto, no signing, no auth quirks. Returns
+/// `{ code, lrc: {lyric}, tlyric: {lyric}, romalrc: {lyric} }`.
+///
+/// `lv=-1, kv=-1, tv=-1` asks the server to send every version it has;
+/// previously we sent 0 which silently suppressed the lyric field on some
+/// tracks.
 class WyLyric {
-  static const _eapiUrl = '/api/song/lyric/v1';
-  static const _postUrl = 'https://interface3.music.163.com/eapi/song/lyric/v1';
+  static const _endpoint = 'https://music.163.com/api/song/lyric';
 
   final Dio _dio;
   const WyLyric(this._dio);
 
   Future<LyricInfo> getLyric(MusicInfo info, {CancelToken? cancel}) async {
     try {
-      final payload = {
-        'id': info.meta.songId,
-        'cp': false,
-        'tv': 0,
-        'lv': 0,
-        'rv': 0,
-        'kv': 0,
-        'yv': 0,
-        'ytv': 0,
-        'yrv': 0,
-      };
-      final form = eapiForm(_eapiUrl, payload);
-      final resp = await _dio.postUri<Map<String, dynamic>>(
-        Uri.parse(_postUrl),
-        data: form,
+      final resp = await _dio.getUri<Map<String, dynamic>>(
+        Uri.parse(_endpoint).replace(
+          queryParameters: {
+            'id': info.meta.songId,
+            'lv': '-1',
+            'kv': '-1',
+            'tv': '-1',
+            'rv': '-1',
+          },
+        ),
         options: Options(
-          contentType: Headers.formUrlEncodedContentType,
           headers: const {
+            'Referer': 'https://music.163.com/',
             'User-Agent':
-                'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.90 Safari/537.36',
-            'origin': 'https://music.163.com',
+                'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) '
+                'AppleWebKit/537.36 (KHTML, like Gecko) '
+                'Chrome/120.0.0.0 Safari/537.36',
           },
         ),
         cancelToken: cancel,

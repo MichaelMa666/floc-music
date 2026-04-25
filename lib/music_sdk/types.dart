@@ -85,12 +85,20 @@ class MusicInfoMetaOnline extends MusicInfoMeta {
   final List<MusicQuality> qualities;
   final String? albumId;
 
+  /// `true` when the source has flagged this track as VIP-only / restricted.
+  /// Currently only set by wy when the search response's `fee` is non-zero —
+  /// in that case the proxy returns a 30s preview instead of the full song,
+  /// so the resolver should prefer a cross-source alternative when one
+  /// exists.
+  final bool vipOnly;
+
   const MusicInfoMetaOnline({
     required this.songId,
     required this.albumName,
     this.picUrl,
     this.qualities = const [],
     this.albumId,
+    this.vipOnly = false,
   });
 }
 
