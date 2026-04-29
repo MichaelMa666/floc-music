@@ -5,8 +5,6 @@ import '../../core/storage/database.dart';
 /// Plain-old cache utilities: compute total size, wipe everything, drop a
 /// single entry. [DownloadScheduler] writes entries; this reads them.
 class CacheManager {
-  static const int defaultCapBytes = 500 * 1024 * 1024; // 500 MB
-
   final DownloadDao dao;
   final Directory downloadsDir;
 
@@ -50,11 +48,5 @@ class CacheManager {
       } catch (_) {}
     }
     await dao.remove(songKey);
-  }
-
-  /// Whether [totalBytes] exceeds the configured cap. UI surfaces a warning
-  /// banner when this is true (plan spec: "超出上限时提示用户清理，不自动删除").
-  Future<bool> exceedsCap({int capBytes = defaultCapBytes}) async {
-    return await totalBytes() > capBytes;
   }
 }

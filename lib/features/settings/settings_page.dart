@@ -38,39 +38,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     });
   }
 
-  Future<void> _editText(
-    String title,
-    String initial,
-    Future<void> Function(String) onSave,
-  ) async {
-    var current = initial;
-    final result = await showDialog<String?>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text(title),
-        content: TextFormField(
-          initialValue: initial,
-          autofocus: true,
-          decoration: const InputDecoration(isDense: true),
-          onChanged: (v) => current = v,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(current),
-            child: const Text('保存'),
-          ),
-        ],
-      ),
-    );
-    if (result == null) return;
-    await onSave(result);
-    if (mounted) setState(() {});
-  }
-
   Future<void> _confirmClearCache() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -97,9 +64,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final settings = ref.watch(appSettingsProvider);
-    final overLimit = _cacheBytes > settings.cacheCapBytes;
-
     return Scaffold(
       backgroundColor: kBg2,
       appBar: AppBar(
@@ -109,20 +73,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
-          if (overLimit) ...[
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.orange.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                '缓存已超过上限 ${_fmtBytes(settings.cacheCapBytes)}，建议清理。',
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-            ),
-            const SizedBox(height: 16),
-          ],
           _Group(
             label: '缓存',
             children: [
@@ -137,23 +87,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     : _TrailingText(_fmtBytes(_cacheBytes)),
               ),
               _Row(
-                label: '缓存上限',
-                trailing: _TrailingValue(
-                  value: _fmtBytes(settings.cacheCapBytes),
-                ),
-                onTap: () async {
-                  await _editText(
-                    '缓存上限 (MB)',
-                    (settings.cacheCapBytes ~/ (1024 * 1024)).toString(),
-                    (raw) async {
-                      final mb = int.tryParse(raw.trim());
-                      if (mb == null || mb <= 0) return;
-                      await settings.setCacheCapBytes(mb * 1024 * 1024);
-                    },
-                  );
-                },
-              ),
-              _Row(
                 label: '清除缓存',
                 destructive: true,
                 trailing: const _Chevron(),
@@ -162,16 +95,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ],
           ),
           const SizedBox(height: 28),
-          _Group(
+          const _Group(
             label: '关于',
             children: [
-              const _Row(
+              _Row(
                 label: 'floc music',
                 trailing: _TrailingText('个人多源音乐 app'),
-              ),
-              const _Row(
-                label: '缓存上限默认值',
-                trailing: _TrailingText('500 MB'),
               ),
             ],
           ),
@@ -291,26 +220,6 @@ class _TrailingText extends StatelessWidget {
     return Text(
       text,
       style: const TextStyle(fontSize: 15, color: kTextSecondary),
-    );
-  }
-}
-
-class _TrailingValue extends StatelessWidget {
-  final String value;
-  const _TrailingValue({required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          value,
-          style: const TextStyle(fontSize: 15, color: kTextSecondary),
-        ),
-        const SizedBox(width: 4),
-        const _Chevron(),
-      ],
     );
   }
 }

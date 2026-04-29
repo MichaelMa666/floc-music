@@ -8,20 +8,25 @@ import '../player/providers.dart';
 import 'song_pic_provider.dart';
 
 /// Standard song row — 64h, 44×44 cover, title + artist · source · duration,
-/// trailing [DownloadIndicator], active-playing highlight (3px accent left
-/// bar + accent title + `kPressed` background).
+/// optional trailing [DownloadIndicator], active-playing highlight (3px accent
+/// left bar + accent title + `kPressed` background).
 ///
 /// Shared between 搜索结果 list and 收藏夹详情 list so both stay visually
 /// consistent. See docs/floc-music SongRow (components.jsx).
+///
+/// 搜索结果隐藏下载指示:用户在搜索时第一动作永远是"播放",右侧的云朵图标
+/// 既容易误点也带偏视觉重心,所以搜索列表传 [showDownloadIndicator] = false。
 class SongRow extends ConsumerWidget {
   final MusicInfo info;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
+  final bool showDownloadIndicator;
 
   const SongRow({
     required this.info,
     required this.onTap,
     this.onLongPress,
+    this.showDownloadIndicator = true,
     super.key,
   });
 
@@ -116,14 +121,16 @@ class SongRow extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 14),
-                    IconTheme(
-                      data: const IconThemeData(
-                        color: kTextSecondary,
-                        size: 20,
+                    if (showDownloadIndicator) ...[
+                      const SizedBox(width: 14),
+                      IconTheme(
+                        data: const IconThemeData(
+                          color: kTextSecondary,
+                          size: 20,
+                        ),
+                        child: DownloadIndicator(info: info),
                       ),
-                      child: DownloadIndicator(info: info),
-                    ),
+                    ],
                   ],
                 ),
               ),

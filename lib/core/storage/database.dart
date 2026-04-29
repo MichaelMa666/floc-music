@@ -545,6 +545,14 @@ class DownloadDao extends DatabaseAccessor<AppDatabase>
     return [for (final r in rows) _decodeRow(r)];
   }
 
+  Stream<List<DownloadEntry>> watchDone() {
+    return (select(download)
+          ..where((t) => t.status.equals(DownloadStatus.done.code))
+          ..orderBy([(t) => OrderingTerm.desc(t.completedAt)]))
+        .watch()
+        .map((rows) => [for (final r in rows) _decodeRow(r)]);
+  }
+
   DownloadEntry _decodeRow(DownloadData r) {
     final info = musicInfoFromJson(jsonDecode(r.songJson) as Map<String, dynamic>);
     return DownloadEntry(

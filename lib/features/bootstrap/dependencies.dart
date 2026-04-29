@@ -26,7 +26,6 @@ import '../player/audio_handler.dart';
 import '../player/mode_preferences.dart';
 import '../player/play_url_resolver.dart';
 import '../player/providers.dart';
-import '../settings/app_settings.dart';
 
 /// Container for the app's long-lived singletons. Built once at startup,
 /// wired into ProviderScope via overrides.
@@ -39,7 +38,6 @@ class AppDependencies {
   final PlaybackModePreferences modePrefs;
   final DownloadScheduler downloader;
   final CacheManager cache;
-  final AppSettings settings;
 
   AppDependencies({
     required this.dio,
@@ -50,7 +48,6 @@ class AppDependencies {
     required this.modePrefs,
     required this.downloader,
     required this.cache,
-    required this.settings,
   });
 
   static Future<AppDependencies> create() async {
@@ -66,7 +63,6 @@ class AppDependencies {
 
     final prefs = await SharedPreferences.getInstance();
     final modePrefs = PlaybackModePreferences(prefs);
-    final settings = AppSettings(prefs);
 
     final urlProvider = LxmusicApiProvider(dio: dio);
     final sdk = MusicSdk(sources: sources, urlProvider: urlProvider);
@@ -111,7 +107,6 @@ class AppDependencies {
       modePrefs: modePrefs,
       downloader: downloader,
       cache: cache,
-      settings: settings,
     );
   }
 
@@ -126,7 +121,6 @@ class AppDependencies {
     modePreferencesProvider.overrideWithValue(modePrefs),
     downloadSchedulerProvider.overrideWithValue(downloader),
     cacheManagerProvider.overrideWithValue(cache),
-    appSettingsProvider.overrideWithValue(settings),
   ];
 }
 
@@ -169,8 +163,4 @@ final downloadSchedulerProvider = Provider<DownloadScheduler>(
 
 final cacheManagerProvider = Provider<CacheManager>(
   (ref) => throw UnimplementedError('cacheManagerProvider must be overridden'),
-);
-
-final appSettingsProvider = Provider<AppSettings>(
-  (ref) => throw UnimplementedError('appSettingsProvider must be overridden'),
 );

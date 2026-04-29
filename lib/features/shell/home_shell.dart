@@ -8,14 +8,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/storage/database.dart';
 import '../../core/toast/floc_toast.dart';
 import '../bootstrap/dependencies.dart';
-import '../library/library_page.dart';
 import '../player/mini_player.dart';
 import '../player/player_page.dart';
 import '../search/search_page.dart';
+import '../settings/settings_page.dart';
 
-/// Search-as-home shell. The top Search/Library tabs that used to live here
-/// are gone — 我的 is reached via the person button on the search header.
-/// Mini-player stays docked at the bottom above the home indicator.
+/// Search-as-home shell. Search and library are folded into a single page —
+/// the gear button on the search header opens settings, while the idle search
+/// state surfaces 最近播放 and 收藏夹 inline. Mini-player stays docked at the
+/// bottom above the home indicator.
 ///
 /// Also subscribes to download completions globally so the "下载完成" toast
 /// fires no matter which page the user is on.
@@ -106,11 +107,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     );
   }
 
-  void _openLibrary() {
+  void _openSettings() {
     Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => LibraryPage(onOpenPlayer: _openPlayer),
-      ),
+      MaterialPageRoute(builder: (_) => const SettingsPage()),
     );
   }
 
@@ -121,7 +120,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         bottom: false,
         child: Column(
           children: [
-            Expanded(child: SearchPage(onOpenLibrary: _openLibrary)),
+            Expanded(
+              child: SearchPage(
+                onOpenSettings: _openSettings,
+                onOpenPlayer: _openPlayer,
+              ),
+            ),
             MiniPlayer(onTap: _openPlayer),
           ],
         ),

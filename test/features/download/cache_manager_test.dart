@@ -67,15 +67,4 @@ void main() {
     expect(await db.downloadDao.findBySongKey('wy_a'), isNull);
     expect(await db.downloadDao.findBySongKey('wy_b'), isNotNull);
   });
-
-  test('exceedsCap respects the configured cap', () async {
-    await db.downloadDao.enqueue(_song('a'), Quality.q320k);
-    await db.downloadDao.markDone('wy_a', '/tmp/a', 100);
-    expect(await cache.exceedsCap(capBytes: 50), isTrue);
-    expect(await cache.exceedsCap(capBytes: 200), isFalse);
-  });
-
-  test('default 500MB cap constant', () {
-    expect(CacheManager.defaultCapBytes, 500 * 1024 * 1024);
-  });
 }

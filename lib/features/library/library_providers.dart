@@ -9,6 +9,14 @@ final recentPlayedStreamProvider = StreamProvider<List<RecentEntry>>((ref) {
   return dao.watchRecent(limit: 10);
 });
 
+/// Downloaded songs (status == done), newest-completed first. Surfaces in the
+/// search-page idle state so a downloaded-but-uncollected song stays
+/// discoverable without re-searching.
+final downloadedSongsStreamProvider = StreamProvider<List<DownloadEntry>>((ref) {
+  final dao = ref.watch(downloadDaoProvider);
+  return dao.watchDone();
+});
+
 /// All user playlists, newest-first.
 final playlistsStreamProvider = StreamProvider<List<PlaylistData>>((ref) {
   final dao = ref.watch(playlistDaoProvider);
