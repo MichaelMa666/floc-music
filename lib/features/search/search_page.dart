@@ -321,10 +321,9 @@ class _LibraryHomeState extends ConsumerState<_LibraryHome> {
   void _playPlaylist(List<PlaylistEntry> songs) {
     if (songs.isEmpty) return;
     final infos = songs.map((e) => e.info).toList(growable: false);
-    // Fire-and-forget: queue 广播是同步的,await 只会拖到 URL 解析完成,
-    // 让 onOpenPlayer 滞后 1-2s,造成"第一次点没反应 + 暂停时又弹一次"。
+    // 首页直接点收藏夹播放只走 mini player;想看大屏自己点 mini player 上去。
+    // 跟 已下载 / 最近播放 一致,首页"快速播"语义。
     ref.read(audioHandlerProvider).loadQueue(PlaybackQueue.playlist(infos));
-    widget.onOpenPlayer();
   }
 
   @override
@@ -333,9 +332,7 @@ class _LibraryHomeState extends ConsumerState<_LibraryHome> {
       onNotification: _onScroll,
       child: CustomScrollView(
         slivers: [
-          SliverToBoxAdapter(
-            child: _RecentRow(onOpenPlayer: widget.onOpenPlayer),
-          ),
+          const SliverToBoxAdapter(child: _RecentRow()),
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 18, 8, 10),
@@ -346,7 +343,7 @@ class _LibraryHomeState extends ConsumerState<_LibraryHome> {
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w600,
-                      color: kTextPrimary,
+                      color: kAccent,
                       letterSpacing: -0.17,
                     ),
                   ),
@@ -416,8 +413,7 @@ class _LibraryHomeState extends ConsumerState<_LibraryHome> {
 }
 
 class _RecentRow extends ConsumerWidget {
-  final VoidCallback onOpenPlayer;
-  const _RecentRow({required this.onOpenPlayer});
+  const _RecentRow();
 
   Future<void> _recentMenu(
     BuildContext context,
@@ -466,7 +462,7 @@ class _RecentRow extends ConsumerWidget {
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w600,
-                color: kTextPrimary,
+                color: kAccent,
                 letterSpacing: -0.17,
               ),
             ),
@@ -495,9 +491,9 @@ class _RecentRow extends ConsumerWidget {
                     return _RecentCard(
                       info: info,
                       onTap: () async {
-                        // DB 读取很快(几十毫秒),保持 await。
-                        // 但不要 await loadQueue 的 URL 解析——见 playlist_detail
-                        // 同款修复:同步广播 queue 后立刻打开 player。
+                        // 首页"快速播"语义:只走 mini player,不主动 push
+                        // PlayerPage(跟 已下载 / 收藏夹播放按钮一致)。
+                        // DB 读取很快(几十毫秒),保持 await 拿全队列。
                         final all = await ref
                             .read(recentPlayedDaoProvider)
                             .listRecent();
@@ -511,7 +507,6 @@ class _RecentRow extends ConsumerWidget {
                                 mode: ref.read(modePreferencesProvider).load(),
                               ),
                             );
-                        onOpenPlayer();
                       },
                       onLongPress: () => _recentMenu(context, ref, info),
                     );
@@ -711,7 +706,7 @@ class _DownloadedSection extends ConsumerWidget {
                 style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w600,
-                  color: kTextPrimary,
+                  color: kAccent,
                   letterSpacing: -0.17,
                 ),
               ),
