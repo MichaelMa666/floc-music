@@ -46,3 +46,8 @@ app.*.map.json
 
 # Local agent worktrees (never commit these)
 .claude/worktrees/
+
+# Docs archives
+docs/*.zip
+
+
