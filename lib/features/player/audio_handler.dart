@@ -42,6 +42,11 @@ class FlocAudioHandler extends BaseAudioHandler with SeekHandler {
   PlaybackQueue? _queue;
   PlaybackQueue? get flocQueue => _queue;
 
+  /// Invoked right before this handler starts producing audio. The 有声
+  /// audiobook player wires its own `pause` here so the two independent
+  /// players never talk over each other (they share one audio output).
+  void Function()? onWillPlay;
+
   final StreamController<PlaybackQueue?> _queueController =
       StreamController<PlaybackQueue?>.broadcast();
 
@@ -90,6 +95,7 @@ class FlocAudioHandler extends BaseAudioHandler with SeekHandler {
   Future<void> playCurrent() async {
     final q = _queue;
     if (q == null) return;
+    onWillPlay?.call();
     try {
       final resolved = await _resolver.resolve(q.current, _quality);
       if (resolved.info.id != q.current.id) {
@@ -119,7 +125,10 @@ class FlocAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   @override
-  Future<void> play() => _player.play();
+  Future<void> play() {
+    onWillPlay?.call();
+    return _player.play();
+  }
 
   @override
   Future<void> pause() => _player.pause();

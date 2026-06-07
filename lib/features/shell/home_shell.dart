@@ -6,8 +6,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/storage/database.dart';
+import '../../core/theme/tokens.dart';
 import '../../core/toast/floc_toast.dart';
 import '../bootstrap/dependencies.dart';
+import '../audio/audio_home.dart';
 import '../player/mini_player.dart';
 import '../player/player_page.dart';
 import '../search/search_page.dart';
@@ -32,6 +34,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   Set<String> _seenDone = const {};
   Set<String> _seenFailed = const {};
   bool _primed = false;
+
+  /// 0 = 音乐 (search-as-home), 1 = 有声 (TODO placeholder).
+  int _tab = 0;
 
   @override
   void initState() {
@@ -120,10 +125,18 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         bottom: false,
         child: Column(
           children: [
+            _HomeTabBar(
+              index: _tab,
+              onChanged: (i) => setState(() => _tab = i),
+              onOpenSettings: _openSettings,
+            ),
             Expanded(
-              child: SearchPage(
-                onOpenSettings: _openSettings,
-                onOpenPlayer: _openPlayer,
+              child: IndexedStack(
+                index: _tab,
+                children: [
+                  SearchPage(onOpenPlayer: _openPlayer),
+                  const AudioHome(),
+                ],
               ),
             ),
             MiniPlayer(onTap: _openPlayer),
@@ -145,6 +158,129 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       );
     }
     return scaffold;
+  }
+}
+
+/// Top-of-home segmented switch between 音乐 (search-as-home) and 有声.
+/// iOS-style: two centered labels, the active one in accent + bold with a
+/// short underline indicator.
+class _HomeTabBar extends StatelessWidget {
+  final int index;
+  final ValueChanged<int> onChanged;
+  final VoidCallback onOpenSettings;
+  const _HomeTabBar({
+    required this.index,
+    required this.onChanged,
+    required this.onOpenSettings,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: kBg,
+        border: Border(bottom: BorderSide(color: kHair, width: 0.5)),
+      ),
+      padding: const EdgeInsets.only(top: 6),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _HomeTab(
+                label: '音乐',
+                selected: index == 0,
+                onTap: () => onChanged(0),
+              ),
+              const SizedBox(width: 28),
+              _HomeTab(
+                label: '有声',
+                selected: index == 1,
+                onTap: () => onChanged(1),
+              ),
+            ],
+          ),
+          Positioned(
+            right: 12,
+            child: _CircleButton(
+              icon: Icons.settings_outlined,
+              onTap: onOpenSettings,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CircleButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  const _CircleButton({required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: kChipBg,
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(
+          width: 34,
+          height: 34,
+          child: Icon(icon, size: 20, color: kTextSecondary),
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeTab extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _HomeTab({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected ? kTextPrimary : kTextSecondary,
+                letterSpacing: -0.2,
+              ),
+            ),
+          ),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+            height: 2.5,
+            width: selected ? 20 : 0,
+            decoration: BoxDecoration(
+              color: kAccent,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(height: 2),
+        ],
+      ),
+    );
   }
 }
 

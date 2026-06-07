@@ -21,10 +21,8 @@ import 'search_providers.dart';
 /// page is gone, so this is the single home for both search and library
 /// entry points.
 class SearchPage extends ConsumerStatefulWidget {
-  final VoidCallback onOpenSettings;
   final VoidCallback onOpenPlayer;
   const SearchPage({
-    required this.onOpenSettings,
     required this.onOpenPlayer,
     super.key,
   });
@@ -179,11 +177,6 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
-              _CircleButton(
-                icon: Icons.settings_outlined,
-                onTap: widget.onOpenSettings,
-              ),
             ],
           ),
         ),
@@ -198,29 +191,6 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               : _Results(keyword: submitted),
         ),
       ],
-    );
-  }
-}
-
-class _CircleButton extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onTap;
-  const _CircleButton({required this.icon, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: kChipBg,
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: SizedBox(
-          width: 36,
-          height: 36,
-          child: Icon(icon, size: 22, color: kTextSecondary),
-        ),
-      ),
     );
   }
 }
@@ -451,12 +421,12 @@ class _RecentRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(recentPlayedStreamProvider);
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(top: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Padding(
-            padding: EdgeInsets.fromLTRB(20, 10, 20, 10),
+            padding: EdgeInsets.fromLTRB(20, 8, 20, 8),
             child: Text(
               '最近播放',
               style: TextStyle(
@@ -468,7 +438,7 @@ class _RecentRow extends ConsumerWidget {
             ),
           ),
           SizedBox(
-            height: 144,
+            height: 112,
             child: async.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => Center(child: Text('加载失败：$e')),
@@ -539,58 +509,58 @@ class _RecentCard extends StatelessWidget {
       onLongPress: onLongPress,
       behavior: HitTestBehavior.opaque,
       child: SizedBox(
-        width: 92,
+        width: 68,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(7),
               child: url == null || url.isEmpty
                   ? Container(
-                      width: 92,
-                      height: 92,
+                      width: 68,
+                      height: 68,
                       color: kChipBg,
                       child: const Icon(
                         Icons.music_note,
-                        size: 30,
+                        size: 24,
                         color: kTextTertiary,
                       ),
                     )
                   : Image.network(
                       url,
-                      width: 92,
-                      height: 92,
+                      width: 68,
+                      height: 68,
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) => Container(
-                        width: 92,
-                        height: 92,
+                        width: 68,
+                        height: 68,
                         color: kChipBg,
                         child: const Icon(
                           Icons.music_note,
-                          size: 30,
+                          size: 24,
                           color: kTextTertiary,
                         ),
                       ),
                     ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(
               info.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 13,
+                fontSize: 12,
                 fontWeight: FontWeight.w500,
                 color: kTextPrimary,
               ),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 1),
             Text(
               info.singer,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 11,
+                fontSize: 10.5,
                 color: kTextSecondary,
               ),
             ),

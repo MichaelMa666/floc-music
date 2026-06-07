@@ -1,0 +1,392 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/theme/tokens.dart';
+import '../../core/toast/floc_toast.dart';
+import 'audio_player_page.dart';
+import 'audio_providers.dart';
+import 'ting39/ting39_models.dart';
+
+/// Audiobook detail: cover + intro + a lazily-paged episode list (50 at a
+/// time, more on scroll — a 1000+ episode book never blocks). 收藏 saves the
+/// book metadata for resumable playback; tapping an episode plays it now.
+class AudioBookDetailPage extends ConsumerStatefulWidget {
+  final AudioBook initialBook;
+  const AudioBookDetailPage({required this.initialBook, super.key});
+
+  @override
+  ConsumerState<AudioBookDetailPage> createState() =>
+      _AudioBookDetailPageState();
+}
+
+class _AudioBookDetailPageState extends ConsumerState<AudioBookDetailPage> {
+  AudioBook _book = const AudioBook(id: '', name: '');
+  final List<AudioEpisode> _episodes = [];
+  int _nextPage = 1;
+  bool _loadingPage = false;
+  bool _detailReady = false;
+  String? _error;
+
+  int get _total => _book.totalEpisodes ?? 0;
+  bool get _hasMore => _total == 0 || _episodes.length < _total;
+
+  @override
+  void initState() {
+    super.initState();
+    _book = widget.initialBook;
+    _bootstrap();
+  }
+
+  Future<void> _bootstrap() async {
+    try {
+      // Always refetch detail: we need a fresh chapter-directory token and the
+      // total count, neither of which is persisted.
+      final detail = await ref.read(ting39SourceProvider).bookDetail(_book.id);
+      if (!mounted) return;
+      setState(() {
+        _book = _merge(detail, widget.initialBook);
+        _detailReady = true;
+      });
+      await _loadMore();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _detailReady = true;
+        _error = e.toString().replaceFirst('Ting39Exception: ', '');
+      });
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingPage || !_hasMore || !_detailReady) return;
+    if (_book.dirPath == null) return;
+    setState(() => _loadingPage = true);
+    try {
+      final eps = await ref
+          .read(ting39SourceProvider)
+          .episodePage(_book, _nextPage);
+      if (!mounted) return;
+      setState(() {
+        _episodes.addAll(eps);
+        _nextPage++;
+        _loadingPage = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loadingPage = false;
+        _error ??= e.toString().replaceFirst('Ting39Exception: ', '');
+      });
+    }
+  }
+
+  AudioBook _merge(AudioBook detail, AudioBook fallback) => detail.copyWith(
+    cover: detail.cover ?? fallback.cover,
+    intro: (detail.intro?.isNotEmpty ?? false) ? detail.intro : fallback.intro,
+    author: detail.author ?? fallback.author,
+  );
+
+  Future<void> _toggleSave() async {
+    final dao = ref.read(audioBookmarkDaoProvider);
+    final saved = await dao.findByBookId(_book.id);
+    if (!mounted) return;
+    if (saved != null) {
+      await dao.remove(_book.id);
+      if (!mounted) return;
+      FlocToast.show(context, message: '已取消收藏');
+    } else {
+      await dao.save(_book);
+      if (!mounted) return;
+      FlocToast.show(context, message: '已收藏《${_book.name}》');
+    }
+  }
+
+  void _play(AudioEpisode episode) {
+    ref.read(audioBookPlayerProvider).playEpisode(_book, episode);
+    openAudioPlayerPage(context);
+  }
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.metrics.pixels >= n.metrics.maxScrollExtent - 240) {
+      _loadMore();
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final saved =
+        ref.watch(isAudioBookSavedProvider(_book.id)).valueOrNull ?? false;
+    return Scaffold(
+      backgroundColor: kBg,
+      appBar: AppBar(
+        backgroundColor: kBg,
+        elevation: 0,
+        title: Text(
+          _book.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w600,
+            color: kTextPrimary,
+          ),
+        ),
+        iconTheme: const IconThemeData(color: kTextPrimary),
+      ),
+      body: NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(child: _header(saved)),
+            if (_error != null)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Center(
+                    child: Text('加载失败：$_error',
+                        style: const TextStyle(color: kDanger)),
+                  ),
+                ),
+              ),
+            _episodeHeaderSliver(),
+            SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, i) => _EpisodeRow(
+                  title: _episodes[i].title,
+                  onTap: () => _play(_episodes[i]),
+                ),
+                childCount: _episodes.length,
+              ),
+            ),
+            if (_loadingPage || (!_detailReady && _error == null))
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Center(
+                    child: SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2.5),
+                    ),
+                  ),
+                ),
+              ),
+            const SliverToBoxAdapter(child: SizedBox(height: 24)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _header(bool saved) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: SizedBox(
+                  width: 104,
+                  height: 104,
+                  child: _book.cover == null || _book.cover!.isEmpty
+                      ? Container(
+                          color: kChipBg,
+                          child: const Icon(Icons.menu_book,
+                              size: 40, color: kTextTertiary),
+                        )
+                      : Image.network(
+                          _book.cover!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Container(
+                            color: kChipBg,
+                            child: const Icon(Icons.menu_book,
+                                size: 40, color: kTextTertiary),
+                          ),
+                        ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _book.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: kTextPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    if (_book.author != null)
+                      Text(
+                        '演播：${_book.author}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: kTextSecondary,
+                        ),
+                      ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        _PrimaryButton(
+                          icon: Icons.play_arrow,
+                          label: '播放',
+                          filled: true,
+                          onTap: _episodes.isEmpty
+                              ? null
+                              : () => _play(_episodes.first),
+                        ),
+                        const SizedBox(width: 10),
+                        _PrimaryButton(
+                          icon: saved
+                              ? Icons.favorite
+                              : Icons.favorite_border,
+                          label: saved ? '已收藏' : '收藏',
+                          filled: false,
+                          onTap: _detailReady ? _toggleSave : null,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (_book.intro != null && _book.intro!.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Text(
+              _book.intro!,
+              style: const TextStyle(
+                fontSize: 13,
+                height: 1.5,
+                color: kTextSecondary,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _episodeHeaderSliver() {
+    final countLabel = _total > 0
+        ? '共 $_total 集'
+        : (_episodes.isEmpty ? '' : '已加载 ${_episodes.length}');
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            const Text(
+              '选集',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+                color: kAccent,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              countLabel,
+              style: const TextStyle(fontSize: 13, color: kTextSecondary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EpisodeRow extends StatelessWidget {
+  final String title;
+  final VoidCallback onTap;
+  const _EpisodeRow({required this.title, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: kHair, width: 0.5)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 15, color: kTextPrimary),
+              ),
+            ),
+            const Icon(Icons.play_circle_outline,
+                size: 22, color: kTextTertiary),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PrimaryButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool filled;
+  final VoidCallback? onTap;
+  const _PrimaryButton({
+    required this.icon,
+    required this.label,
+    required this.filled,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final disabled = onTap == null;
+    final fg = filled ? Colors.white : kAccent;
+    return GestureDetector(
+      onTap: onTap,
+      child: Opacity(
+        opacity: disabled ? 0.5 : 1,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: BoxDecoration(
+            color: filled ? kAccent : Colors.transparent,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: kAccent, width: 1.2),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 17, color: fg),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: fg,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

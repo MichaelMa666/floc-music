@@ -51,3 +51,6 @@ app.*.map.json
 docs/*.zip
 
 
+
+# 打包脚本产物
+/dist/

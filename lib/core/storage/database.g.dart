@@ -1839,6 +1839,635 @@ class DownloadCompanion extends UpdateCompanion<DownloadData> {
   }
 }
 
+class $AudioBookmarkTable extends AudioBookmark
+    with TableInfo<$AudioBookmarkTable, AudioBookmarkData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AudioBookmarkTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _bookIdMeta = const VerificationMeta('bookId');
+  @override
+  late final GeneratedColumn<String> bookId = GeneratedColumn<String>(
+    'book_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL UNIQUE',
+  );
+  static const VerificationMeta _bookJsonMeta = const VerificationMeta(
+    'bookJson',
+  );
+  @override
+  late final GeneratedColumn<String> bookJson = GeneratedColumn<String>(
+    'book_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _totalEpisodesMeta = const VerificationMeta(
+    'totalEpisodes',
+  );
+  @override
+  late final GeneratedColumn<int> totalEpisodes = GeneratedColumn<int>(
+    'total_episodes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lastEpisodeIndexMeta = const VerificationMeta(
+    'lastEpisodeIndex',
+  );
+  @override
+  late final GeneratedColumn<int> lastEpisodeIndex = GeneratedColumn<int>(
+    'last_episode_index',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lastEpisodeCidMeta = const VerificationMeta(
+    'lastEpisodeCid',
+  );
+  @override
+  late final GeneratedColumn<String> lastEpisodeCid = GeneratedColumn<String>(
+    'last_episode_cid',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastEpisodeTitleMeta = const VerificationMeta(
+    'lastEpisodeTitle',
+  );
+  @override
+  late final GeneratedColumn<String> lastEpisodeTitle = GeneratedColumn<String>(
+    'last_episode_title',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastPositionMsMeta = const VerificationMeta(
+    'lastPositionMs',
+  );
+  @override
+  late final GeneratedColumn<int> lastPositionMs = GeneratedColumn<int>(
+    'last_position_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _savedAtMeta = const VerificationMeta(
+    'savedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> savedAt = GeneratedColumn<DateTime>(
+    'saved_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lastPlayedAtMeta = const VerificationMeta(
+    'lastPlayedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastPlayedAt = GeneratedColumn<DateTime>(
+    'last_played_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    bookId,
+    bookJson,
+    totalEpisodes,
+    lastEpisodeIndex,
+    lastEpisodeCid,
+    lastEpisodeTitle,
+    lastPositionMs,
+    savedAt,
+    lastPlayedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'audio_bookmark';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AudioBookmarkData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('book_id')) {
+      context.handle(
+        _bookIdMeta,
+        bookId.isAcceptableOrUnknown(data['book_id']!, _bookIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bookIdMeta);
+    }
+    if (data.containsKey('book_json')) {
+      context.handle(
+        _bookJsonMeta,
+        bookJson.isAcceptableOrUnknown(data['book_json']!, _bookJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bookJsonMeta);
+    }
+    if (data.containsKey('total_episodes')) {
+      context.handle(
+        _totalEpisodesMeta,
+        totalEpisodes.isAcceptableOrUnknown(
+          data['total_episodes']!,
+          _totalEpisodesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_episode_index')) {
+      context.handle(
+        _lastEpisodeIndexMeta,
+        lastEpisodeIndex.isAcceptableOrUnknown(
+          data['last_episode_index']!,
+          _lastEpisodeIndexMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_episode_cid')) {
+      context.handle(
+        _lastEpisodeCidMeta,
+        lastEpisodeCid.isAcceptableOrUnknown(
+          data['last_episode_cid']!,
+          _lastEpisodeCidMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_episode_title')) {
+      context.handle(
+        _lastEpisodeTitleMeta,
+        lastEpisodeTitle.isAcceptableOrUnknown(
+          data['last_episode_title']!,
+          _lastEpisodeTitleMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_position_ms')) {
+      context.handle(
+        _lastPositionMsMeta,
+        lastPositionMs.isAcceptableOrUnknown(
+          data['last_position_ms']!,
+          _lastPositionMsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('saved_at')) {
+      context.handle(
+        _savedAtMeta,
+        savedAt.isAcceptableOrUnknown(data['saved_at']!, _savedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_savedAtMeta);
+    }
+    if (data.containsKey('last_played_at')) {
+      context.handle(
+        _lastPlayedAtMeta,
+        lastPlayedAt.isAcceptableOrUnknown(
+          data['last_played_at']!,
+          _lastPlayedAtMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AudioBookmarkData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AudioBookmarkData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      bookId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}book_id'],
+      )!,
+      bookJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}book_json'],
+      )!,
+      totalEpisodes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}total_episodes'],
+      )!,
+      lastEpisodeIndex: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_episode_index'],
+      )!,
+      lastEpisodeCid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_episode_cid'],
+      ),
+      lastEpisodeTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_episode_title'],
+      ),
+      lastPositionMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_position_ms'],
+      )!,
+      savedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}saved_at'],
+      )!,
+      lastPlayedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_played_at'],
+      ),
+    );
+  }
+
+  @override
+  $AudioBookmarkTable createAlias(String alias) {
+    return $AudioBookmarkTable(attachedDatabase, alias);
+  }
+}
+
+class AudioBookmarkData extends DataClass
+    implements Insertable<AudioBookmarkData> {
+  final int id;
+  final String bookId;
+  final String bookJson;
+  final int totalEpisodes;
+  final int lastEpisodeIndex;
+  final String? lastEpisodeCid;
+  final String? lastEpisodeTitle;
+  final int lastPositionMs;
+  final DateTime savedAt;
+  final DateTime? lastPlayedAt;
+  const AudioBookmarkData({
+    required this.id,
+    required this.bookId,
+    required this.bookJson,
+    required this.totalEpisodes,
+    required this.lastEpisodeIndex,
+    this.lastEpisodeCid,
+    this.lastEpisodeTitle,
+    required this.lastPositionMs,
+    required this.savedAt,
+    this.lastPlayedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['book_id'] = Variable<String>(bookId);
+    map['book_json'] = Variable<String>(bookJson);
+    map['total_episodes'] = Variable<int>(totalEpisodes);
+    map['last_episode_index'] = Variable<int>(lastEpisodeIndex);
+    if (!nullToAbsent || lastEpisodeCid != null) {
+      map['last_episode_cid'] = Variable<String>(lastEpisodeCid);
+    }
+    if (!nullToAbsent || lastEpisodeTitle != null) {
+      map['last_episode_title'] = Variable<String>(lastEpisodeTitle);
+    }
+    map['last_position_ms'] = Variable<int>(lastPositionMs);
+    map['saved_at'] = Variable<DateTime>(savedAt);
+    if (!nullToAbsent || lastPlayedAt != null) {
+      map['last_played_at'] = Variable<DateTime>(lastPlayedAt);
+    }
+    return map;
+  }
+
+  AudioBookmarkCompanion toCompanion(bool nullToAbsent) {
+    return AudioBookmarkCompanion(
+      id: Value(id),
+      bookId: Value(bookId),
+      bookJson: Value(bookJson),
+      totalEpisodes: Value(totalEpisodes),
+      lastEpisodeIndex: Value(lastEpisodeIndex),
+      lastEpisodeCid: lastEpisodeCid == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastEpisodeCid),
+      lastEpisodeTitle: lastEpisodeTitle == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastEpisodeTitle),
+      lastPositionMs: Value(lastPositionMs),
+      savedAt: Value(savedAt),
+      lastPlayedAt: lastPlayedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastPlayedAt),
+    );
+  }
+
+  factory AudioBookmarkData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AudioBookmarkData(
+      id: serializer.fromJson<int>(json['id']),
+      bookId: serializer.fromJson<String>(json['bookId']),
+      bookJson: serializer.fromJson<String>(json['bookJson']),
+      totalEpisodes: serializer.fromJson<int>(json['totalEpisodes']),
+      lastEpisodeIndex: serializer.fromJson<int>(json['lastEpisodeIndex']),
+      lastEpisodeCid: serializer.fromJson<String?>(json['lastEpisodeCid']),
+      lastEpisodeTitle: serializer.fromJson<String?>(json['lastEpisodeTitle']),
+      lastPositionMs: serializer.fromJson<int>(json['lastPositionMs']),
+      savedAt: serializer.fromJson<DateTime>(json['savedAt']),
+      lastPlayedAt: serializer.fromJson<DateTime?>(json['lastPlayedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'bookId': serializer.toJson<String>(bookId),
+      'bookJson': serializer.toJson<String>(bookJson),
+      'totalEpisodes': serializer.toJson<int>(totalEpisodes),
+      'lastEpisodeIndex': serializer.toJson<int>(lastEpisodeIndex),
+      'lastEpisodeCid': serializer.toJson<String?>(lastEpisodeCid),
+      'lastEpisodeTitle': serializer.toJson<String?>(lastEpisodeTitle),
+      'lastPositionMs': serializer.toJson<int>(lastPositionMs),
+      'savedAt': serializer.toJson<DateTime>(savedAt),
+      'lastPlayedAt': serializer.toJson<DateTime?>(lastPlayedAt),
+    };
+  }
+
+  AudioBookmarkData copyWith({
+    int? id,
+    String? bookId,
+    String? bookJson,
+    int? totalEpisodes,
+    int? lastEpisodeIndex,
+    Value<String?> lastEpisodeCid = const Value.absent(),
+    Value<String?> lastEpisodeTitle = const Value.absent(),
+    int? lastPositionMs,
+    DateTime? savedAt,
+    Value<DateTime?> lastPlayedAt = const Value.absent(),
+  }) => AudioBookmarkData(
+    id: id ?? this.id,
+    bookId: bookId ?? this.bookId,
+    bookJson: bookJson ?? this.bookJson,
+    totalEpisodes: totalEpisodes ?? this.totalEpisodes,
+    lastEpisodeIndex: lastEpisodeIndex ?? this.lastEpisodeIndex,
+    lastEpisodeCid: lastEpisodeCid.present
+        ? lastEpisodeCid.value
+        : this.lastEpisodeCid,
+    lastEpisodeTitle: lastEpisodeTitle.present
+        ? lastEpisodeTitle.value
+        : this.lastEpisodeTitle,
+    lastPositionMs: lastPositionMs ?? this.lastPositionMs,
+    savedAt: savedAt ?? this.savedAt,
+    lastPlayedAt: lastPlayedAt.present ? lastPlayedAt.value : this.lastPlayedAt,
+  );
+  AudioBookmarkData copyWithCompanion(AudioBookmarkCompanion data) {
+    return AudioBookmarkData(
+      id: data.id.present ? data.id.value : this.id,
+      bookId: data.bookId.present ? data.bookId.value : this.bookId,
+      bookJson: data.bookJson.present ? data.bookJson.value : this.bookJson,
+      totalEpisodes: data.totalEpisodes.present
+          ? data.totalEpisodes.value
+          : this.totalEpisodes,
+      lastEpisodeIndex: data.lastEpisodeIndex.present
+          ? data.lastEpisodeIndex.value
+          : this.lastEpisodeIndex,
+      lastEpisodeCid: data.lastEpisodeCid.present
+          ? data.lastEpisodeCid.value
+          : this.lastEpisodeCid,
+      lastEpisodeTitle: data.lastEpisodeTitle.present
+          ? data.lastEpisodeTitle.value
+          : this.lastEpisodeTitle,
+      lastPositionMs: data.lastPositionMs.present
+          ? data.lastPositionMs.value
+          : this.lastPositionMs,
+      savedAt: data.savedAt.present ? data.savedAt.value : this.savedAt,
+      lastPlayedAt: data.lastPlayedAt.present
+          ? data.lastPlayedAt.value
+          : this.lastPlayedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AudioBookmarkData(')
+          ..write('id: $id, ')
+          ..write('bookId: $bookId, ')
+          ..write('bookJson: $bookJson, ')
+          ..write('totalEpisodes: $totalEpisodes, ')
+          ..write('lastEpisodeIndex: $lastEpisodeIndex, ')
+          ..write('lastEpisodeCid: $lastEpisodeCid, ')
+          ..write('lastEpisodeTitle: $lastEpisodeTitle, ')
+          ..write('lastPositionMs: $lastPositionMs, ')
+          ..write('savedAt: $savedAt, ')
+          ..write('lastPlayedAt: $lastPlayedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    bookId,
+    bookJson,
+    totalEpisodes,
+    lastEpisodeIndex,
+    lastEpisodeCid,
+    lastEpisodeTitle,
+    lastPositionMs,
+    savedAt,
+    lastPlayedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AudioBookmarkData &&
+          other.id == this.id &&
+          other.bookId == this.bookId &&
+          other.bookJson == this.bookJson &&
+          other.totalEpisodes == this.totalEpisodes &&
+          other.lastEpisodeIndex == this.lastEpisodeIndex &&
+          other.lastEpisodeCid == this.lastEpisodeCid &&
+          other.lastEpisodeTitle == this.lastEpisodeTitle &&
+          other.lastPositionMs == this.lastPositionMs &&
+          other.savedAt == this.savedAt &&
+          other.lastPlayedAt == this.lastPlayedAt);
+}
+
+class AudioBookmarkCompanion extends UpdateCompanion<AudioBookmarkData> {
+  final Value<int> id;
+  final Value<String> bookId;
+  final Value<String> bookJson;
+  final Value<int> totalEpisodes;
+  final Value<int> lastEpisodeIndex;
+  final Value<String?> lastEpisodeCid;
+  final Value<String?> lastEpisodeTitle;
+  final Value<int> lastPositionMs;
+  final Value<DateTime> savedAt;
+  final Value<DateTime?> lastPlayedAt;
+  const AudioBookmarkCompanion({
+    this.id = const Value.absent(),
+    this.bookId = const Value.absent(),
+    this.bookJson = const Value.absent(),
+    this.totalEpisodes = const Value.absent(),
+    this.lastEpisodeIndex = const Value.absent(),
+    this.lastEpisodeCid = const Value.absent(),
+    this.lastEpisodeTitle = const Value.absent(),
+    this.lastPositionMs = const Value.absent(),
+    this.savedAt = const Value.absent(),
+    this.lastPlayedAt = const Value.absent(),
+  });
+  AudioBookmarkCompanion.insert({
+    this.id = const Value.absent(),
+    required String bookId,
+    required String bookJson,
+    this.totalEpisodes = const Value.absent(),
+    this.lastEpisodeIndex = const Value.absent(),
+    this.lastEpisodeCid = const Value.absent(),
+    this.lastEpisodeTitle = const Value.absent(),
+    this.lastPositionMs = const Value.absent(),
+    required DateTime savedAt,
+    this.lastPlayedAt = const Value.absent(),
+  }) : bookId = Value(bookId),
+       bookJson = Value(bookJson),
+       savedAt = Value(savedAt);
+  static Insertable<AudioBookmarkData> custom({
+    Expression<int>? id,
+    Expression<String>? bookId,
+    Expression<String>? bookJson,
+    Expression<int>? totalEpisodes,
+    Expression<int>? lastEpisodeIndex,
+    Expression<String>? lastEpisodeCid,
+    Expression<String>? lastEpisodeTitle,
+    Expression<int>? lastPositionMs,
+    Expression<DateTime>? savedAt,
+    Expression<DateTime>? lastPlayedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (bookId != null) 'book_id': bookId,
+      if (bookJson != null) 'book_json': bookJson,
+      if (totalEpisodes != null) 'total_episodes': totalEpisodes,
+      if (lastEpisodeIndex != null) 'last_episode_index': lastEpisodeIndex,
+      if (lastEpisodeCid != null) 'last_episode_cid': lastEpisodeCid,
+      if (lastEpisodeTitle != null) 'last_episode_title': lastEpisodeTitle,
+      if (lastPositionMs != null) 'last_position_ms': lastPositionMs,
+      if (savedAt != null) 'saved_at': savedAt,
+      if (lastPlayedAt != null) 'last_played_at': lastPlayedAt,
+    });
+  }
+
+  AudioBookmarkCompanion copyWith({
+    Value<int>? id,
+    Value<String>? bookId,
+    Value<String>? bookJson,
+    Value<int>? totalEpisodes,
+    Value<int>? lastEpisodeIndex,
+    Value<String?>? lastEpisodeCid,
+    Value<String?>? lastEpisodeTitle,
+    Value<int>? lastPositionMs,
+    Value<DateTime>? savedAt,
+    Value<DateTime?>? lastPlayedAt,
+  }) {
+    return AudioBookmarkCompanion(
+      id: id ?? this.id,
+      bookId: bookId ?? this.bookId,
+      bookJson: bookJson ?? this.bookJson,
+      totalEpisodes: totalEpisodes ?? this.totalEpisodes,
+      lastEpisodeIndex: lastEpisodeIndex ?? this.lastEpisodeIndex,
+      lastEpisodeCid: lastEpisodeCid ?? this.lastEpisodeCid,
+      lastEpisodeTitle: lastEpisodeTitle ?? this.lastEpisodeTitle,
+      lastPositionMs: lastPositionMs ?? this.lastPositionMs,
+      savedAt: savedAt ?? this.savedAt,
+      lastPlayedAt: lastPlayedAt ?? this.lastPlayedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (bookId.present) {
+      map['book_id'] = Variable<String>(bookId.value);
+    }
+    if (bookJson.present) {
+      map['book_json'] = Variable<String>(bookJson.value);
+    }
+    if (totalEpisodes.present) {
+      map['total_episodes'] = Variable<int>(totalEpisodes.value);
+    }
+    if (lastEpisodeIndex.present) {
+      map['last_episode_index'] = Variable<int>(lastEpisodeIndex.value);
+    }
+    if (lastEpisodeCid.present) {
+      map['last_episode_cid'] = Variable<String>(lastEpisodeCid.value);
+    }
+    if (lastEpisodeTitle.present) {
+      map['last_episode_title'] = Variable<String>(lastEpisodeTitle.value);
+    }
+    if (lastPositionMs.present) {
+      map['last_position_ms'] = Variable<int>(lastPositionMs.value);
+    }
+    if (savedAt.present) {
+      map['saved_at'] = Variable<DateTime>(savedAt.value);
+    }
+    if (lastPlayedAt.present) {
+      map['last_played_at'] = Variable<DateTime>(lastPlayedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AudioBookmarkCompanion(')
+          ..write('id: $id, ')
+          ..write('bookId: $bookId, ')
+          ..write('bookJson: $bookJson, ')
+          ..write('totalEpisodes: $totalEpisodes, ')
+          ..write('lastEpisodeIndex: $lastEpisodeIndex, ')
+          ..write('lastEpisodeCid: $lastEpisodeCid, ')
+          ..write('lastEpisodeTitle: $lastEpisodeTitle, ')
+          ..write('lastPositionMs: $lastPositionMs, ')
+          ..write('savedAt: $savedAt, ')
+          ..write('lastPlayedAt: $lastPlayedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -1847,6 +2476,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $PlaylistSongTable playlistSong = $PlaylistSongTable(this);
   late final $RecentPlayedTable recentPlayed = $RecentPlayedTable(this);
   late final $DownloadTable download = $DownloadTable(this);
+  late final $AudioBookmarkTable audioBookmark = $AudioBookmarkTable(this);
   late final SearchHistoryDao searchHistoryDao = SearchHistoryDao(
     this as AppDatabase,
   );
@@ -1855,6 +2485,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this as AppDatabase,
   );
   late final DownloadDao downloadDao = DownloadDao(this as AppDatabase);
+  late final AudioBookmarkDao audioBookmarkDao = AudioBookmarkDao(
+    this as AppDatabase,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1865,6 +2498,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     playlistSong,
     recentPlayed,
     download,
+    audioBookmark,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -3099,6 +3733,311 @@ typedef $$DownloadTableProcessedTableManager =
       DownloadData,
       PrefetchHooks Function()
     >;
+typedef $$AudioBookmarkTableCreateCompanionBuilder =
+    AudioBookmarkCompanion Function({
+      Value<int> id,
+      required String bookId,
+      required String bookJson,
+      Value<int> totalEpisodes,
+      Value<int> lastEpisodeIndex,
+      Value<String?> lastEpisodeCid,
+      Value<String?> lastEpisodeTitle,
+      Value<int> lastPositionMs,
+      required DateTime savedAt,
+      Value<DateTime?> lastPlayedAt,
+    });
+typedef $$AudioBookmarkTableUpdateCompanionBuilder =
+    AudioBookmarkCompanion Function({
+      Value<int> id,
+      Value<String> bookId,
+      Value<String> bookJson,
+      Value<int> totalEpisodes,
+      Value<int> lastEpisodeIndex,
+      Value<String?> lastEpisodeCid,
+      Value<String?> lastEpisodeTitle,
+      Value<int> lastPositionMs,
+      Value<DateTime> savedAt,
+      Value<DateTime?> lastPlayedAt,
+    });
+
+class $$AudioBookmarkTableFilterComposer
+    extends Composer<_$AppDatabase, $AudioBookmarkTable> {
+  $$AudioBookmarkTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bookId => $composableBuilder(
+    column: $table.bookId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bookJson => $composableBuilder(
+    column: $table.bookJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get totalEpisodes => $composableBuilder(
+    column: $table.totalEpisodes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastEpisodeIndex => $composableBuilder(
+    column: $table.lastEpisodeIndex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastEpisodeCid => $composableBuilder(
+    column: $table.lastEpisodeCid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastEpisodeTitle => $composableBuilder(
+    column: $table.lastEpisodeTitle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastPositionMs => $composableBuilder(
+    column: $table.lastPositionMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get savedAt => $composableBuilder(
+    column: $table.savedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastPlayedAt => $composableBuilder(
+    column: $table.lastPlayedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AudioBookmarkTableOrderingComposer
+    extends Composer<_$AppDatabase, $AudioBookmarkTable> {
+  $$AudioBookmarkTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bookId => $composableBuilder(
+    column: $table.bookId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bookJson => $composableBuilder(
+    column: $table.bookJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get totalEpisodes => $composableBuilder(
+    column: $table.totalEpisodes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastEpisodeIndex => $composableBuilder(
+    column: $table.lastEpisodeIndex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastEpisodeCid => $composableBuilder(
+    column: $table.lastEpisodeCid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastEpisodeTitle => $composableBuilder(
+    column: $table.lastEpisodeTitle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastPositionMs => $composableBuilder(
+    column: $table.lastPositionMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get savedAt => $composableBuilder(
+    column: $table.savedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastPlayedAt => $composableBuilder(
+    column: $table.lastPlayedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AudioBookmarkTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AudioBookmarkTable> {
+  $$AudioBookmarkTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get bookId =>
+      $composableBuilder(column: $table.bookId, builder: (column) => column);
+
+  GeneratedColumn<String> get bookJson =>
+      $composableBuilder(column: $table.bookJson, builder: (column) => column);
+
+  GeneratedColumn<int> get totalEpisodes => $composableBuilder(
+    column: $table.totalEpisodes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lastEpisodeIndex => $composableBuilder(
+    column: $table.lastEpisodeIndex,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastEpisodeCid => $composableBuilder(
+    column: $table.lastEpisodeCid,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastEpisodeTitle => $composableBuilder(
+    column: $table.lastEpisodeTitle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lastPositionMs => $composableBuilder(
+    column: $table.lastPositionMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get savedAt =>
+      $composableBuilder(column: $table.savedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastPlayedAt => $composableBuilder(
+    column: $table.lastPlayedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$AudioBookmarkTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AudioBookmarkTable,
+          AudioBookmarkData,
+          $$AudioBookmarkTableFilterComposer,
+          $$AudioBookmarkTableOrderingComposer,
+          $$AudioBookmarkTableAnnotationComposer,
+          $$AudioBookmarkTableCreateCompanionBuilder,
+          $$AudioBookmarkTableUpdateCompanionBuilder,
+          (
+            AudioBookmarkData,
+            BaseReferences<
+              _$AppDatabase,
+              $AudioBookmarkTable,
+              AudioBookmarkData
+            >,
+          ),
+          AudioBookmarkData,
+          PrefetchHooks Function()
+        > {
+  $$AudioBookmarkTableTableManager(_$AppDatabase db, $AudioBookmarkTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AudioBookmarkTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AudioBookmarkTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AudioBookmarkTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> bookId = const Value.absent(),
+                Value<String> bookJson = const Value.absent(),
+                Value<int> totalEpisodes = const Value.absent(),
+                Value<int> lastEpisodeIndex = const Value.absent(),
+                Value<String?> lastEpisodeCid = const Value.absent(),
+                Value<String?> lastEpisodeTitle = const Value.absent(),
+                Value<int> lastPositionMs = const Value.absent(),
+                Value<DateTime> savedAt = const Value.absent(),
+                Value<DateTime?> lastPlayedAt = const Value.absent(),
+              }) => AudioBookmarkCompanion(
+                id: id,
+                bookId: bookId,
+                bookJson: bookJson,
+                totalEpisodes: totalEpisodes,
+                lastEpisodeIndex: lastEpisodeIndex,
+                lastEpisodeCid: lastEpisodeCid,
+                lastEpisodeTitle: lastEpisodeTitle,
+                lastPositionMs: lastPositionMs,
+                savedAt: savedAt,
+                lastPlayedAt: lastPlayedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String bookId,
+                required String bookJson,
+                Value<int> totalEpisodes = const Value.absent(),
+                Value<int> lastEpisodeIndex = const Value.absent(),
+                Value<String?> lastEpisodeCid = const Value.absent(),
+                Value<String?> lastEpisodeTitle = const Value.absent(),
+                Value<int> lastPositionMs = const Value.absent(),
+                required DateTime savedAt,
+                Value<DateTime?> lastPlayedAt = const Value.absent(),
+              }) => AudioBookmarkCompanion.insert(
+                id: id,
+                bookId: bookId,
+                bookJson: bookJson,
+                totalEpisodes: totalEpisodes,
+                lastEpisodeIndex: lastEpisodeIndex,
+                lastEpisodeCid: lastEpisodeCid,
+                lastEpisodeTitle: lastEpisodeTitle,
+                lastPositionMs: lastPositionMs,
+                savedAt: savedAt,
+                lastPlayedAt: lastPlayedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AudioBookmarkTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AudioBookmarkTable,
+      AudioBookmarkData,
+      $$AudioBookmarkTableFilterComposer,
+      $$AudioBookmarkTableOrderingComposer,
+      $$AudioBookmarkTableAnnotationComposer,
+      $$AudioBookmarkTableCreateCompanionBuilder,
+      $$AudioBookmarkTableUpdateCompanionBuilder,
+      (
+        AudioBookmarkData,
+        BaseReferences<_$AppDatabase, $AudioBookmarkTable, AudioBookmarkData>,
+      ),
+      AudioBookmarkData,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -3113,6 +4052,8 @@ class $AppDatabaseManager {
       $$RecentPlayedTableTableManager(_db, _db.recentPlayed);
   $$DownloadTableTableManager get download =>
       $$DownloadTableTableManager(_db, _db.download);
+  $$AudioBookmarkTableTableManager get audioBookmark =>
+      $$AudioBookmarkTableTableManager(_db, _db.audioBookmark);
 }
 
 mixin _$SearchHistoryDaoMixin on DatabaseAccessor<AppDatabase> {
@@ -3164,4 +4105,16 @@ class DownloadDaoManager {
   DownloadDaoManager(this._db);
   $$DownloadTableTableManager get download =>
       $$DownloadTableTableManager(_db.attachedDatabase, _db.download);
+}
+
+mixin _$AudioBookmarkDaoMixin on DatabaseAccessor<AppDatabase> {
+  $AudioBookmarkTable get audioBookmark => attachedDatabase.audioBookmark;
+  AudioBookmarkDaoManager get managers => AudioBookmarkDaoManager(this);
+}
+
+class AudioBookmarkDaoManager {
+  final _$AudioBookmarkDaoMixin _db;
+  AudioBookmarkDaoManager(this._db);
+  $$AudioBookmarkTableTableManager get audioBookmark =>
+      $$AudioBookmarkTableTableManager(_db.attachedDatabase, _db.audioBookmark);
 }

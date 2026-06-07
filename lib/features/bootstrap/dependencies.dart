@@ -19,6 +19,10 @@ import '../../music_sdk/sources/source.dart';
 import '../../music_sdk/sources/tx/tx_source.dart';
 import '../../music_sdk/sources/wy/wy_source.dart';
 import '../../music_sdk/types.dart';
+import '../audio/audio_book_player.dart';
+import '../audio/audio_providers.dart';
+import '../audio/ting39/ting39_client.dart';
+import '../audio/ting39/ting39_source.dart';
 import '../download/cache_manager.dart';
 import '../download/download_scheduler.dart';
 import '../download/local_first_resolver.dart';
@@ -38,6 +42,8 @@ class AppDependencies {
   final PlaybackModePreferences modePrefs;
   final DownloadScheduler downloader;
   final CacheManager cache;
+  final Ting39Source ting39Source;
+  final AudioBookPlayer audioBookPlayer;
 
   AppDependencies({
     required this.dio,
@@ -48,6 +54,8 @@ class AppDependencies {
     required this.modePrefs,
     required this.downloader,
     required this.cache,
+    required this.ting39Source,
+    required this.audioBookPlayer,
   });
 
   static Future<AppDependencies> create() async {
@@ -98,6 +106,17 @@ class AppDependencies {
       ),
     );
 
+    // 有声: independent audiobook source + player. They share one audio
+    // output with the music handler, so wire a mutual pause handshake.
+    final ting39Source = Ting39Source(Ting39Client(dio: dio));
+    final audioBookPlayer = AudioBookPlayer(
+      source: ting39Source,
+      dao: db.audioBookmarkDao,
+      prefs: prefs,
+      onActivate: () => audioHandler.pause(),
+    );
+    audioHandler.onWillPlay = () => audioBookPlayer.pause();
+
     return AppDependencies(
       dio: dio,
       sdk: sdk,
@@ -107,6 +126,8 @@ class AppDependencies {
       modePrefs: modePrefs,
       downloader: downloader,
       cache: cache,
+      ting39Source: ting39Source,
+      audioBookPlayer: audioBookPlayer,
     );
   }
 
@@ -121,6 +142,9 @@ class AppDependencies {
     modePreferencesProvider.overrideWithValue(modePrefs),
     downloadSchedulerProvider.overrideWithValue(downloader),
     cacheManagerProvider.overrideWithValue(cache),
+    ting39SourceProvider.overrideWithValue(ting39Source),
+    audioBookPlayerProvider.overrideWithValue(audioBookPlayer),
+    audioBookmarkDaoProvider.overrideWithValue(db.audioBookmarkDao),
   ];
 }
 

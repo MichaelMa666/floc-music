@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import '../../features/audio/ting39/ting39_models.dart';
 import '../../music_sdk/internal/serialization.dart';
 import '../../music_sdk/types.dart';
 
@@ -87,15 +88,51 @@ class Download extends Table {
   String get tableName => 'downloads';
 }
 
+/// Saved audiobooks (有声收藏) plus per-book resume state.
+///
+/// Only book metadata + resume position is stored — NOT the episode list.
+/// The full list is huge (1000+ rows) and unnecessary to persist: playback
+/// needs just `(bookId, cid)`, and ting39's chapter-directory token rotates,
+/// so the list is fetched lazily/windowed on open. Resume = last episode
+/// index + its cid/title + that episode's playback offset.
+class AudioBookmark extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get bookId => text().customConstraint('NOT NULL UNIQUE')();
+  TextColumn get bookJson => text()();
+  IntColumn get totalEpisodes => integer().withDefault(const Constant(0))();
+  IntColumn get lastEpisodeIndex => integer().withDefault(const Constant(0))();
+  TextColumn get lastEpisodeCid => text().nullable()();
+  TextColumn get lastEpisodeTitle => text().nullable()();
+  IntColumn get lastPositionMs => integer().withDefault(const Constant(0))();
+  DateTimeColumn get savedAt => dateTime()();
+  DateTimeColumn get lastPlayedAt => dateTime().nullable()();
+
+  @override
+  String get tableName => 'audio_bookmark';
+}
+
 @DriftDatabase(
-  tables: [SearchHistory, Playlist, PlaylistSong, RecentPlayed, Download],
-  daos: [SearchHistoryDao, PlaylistDao, RecentPlayedDao, DownloadDao],
+  tables: [
+    SearchHistory,
+    Playlist,
+    PlaylistSong,
+    RecentPlayed,
+    Download,
+    AudioBookmark,
+  ],
+  daos: [
+    SearchHistoryDao,
+    PlaylistDao,
+    RecentPlayedDao,
+    DownloadDao,
+    AudioBookmarkDao,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -112,6 +149,10 @@ class AppDatabase extends _$AppDatabase {
       // v2 → v3: add downloads table.
       if (from < 3) {
         await m.createTable(download);
+      }
+      // v3 → v4: add audiobook bookmarks (有声收藏 + 续播进度).
+      if (from < 4) {
+        await m.createTable(audioBookmark);
       }
     },
     beforeOpen: (details) async {
@@ -566,6 +607,138 @@ class DownloadDao extends DatabaseAccessor<AppDatabase>
       errorMessage: r.errorMessage,
       createdAt: r.createdAt,
       completedAt: r.completedAt,
+    );
+  }
+}
+
+/// A saved audiobook with its resume state hydrated.
+class AudioBookmarkEntry {
+  final int rowId;
+  final AudioBook book;
+  final int totalEpisodes;
+  final int lastEpisodeIndex;
+  final String? lastEpisodeCid;
+  final String? lastEpisodeTitle;
+  final int lastPositionMs;
+  final DateTime savedAt;
+  final DateTime? lastPlayedAt;
+
+  const AudioBookmarkEntry({
+    required this.rowId,
+    required this.book,
+    required this.totalEpisodes,
+    required this.lastEpisodeIndex,
+    required this.lastEpisodeCid,
+    required this.lastEpisodeTitle,
+    required this.lastPositionMs,
+    required this.savedAt,
+    required this.lastPlayedAt,
+  });
+
+  Duration get lastPosition => Duration(milliseconds: lastPositionMs);
+  bool get started => lastPlayedAt != null;
+}
+
+/// 有声收藏 + 续播进度. Stores book metadata + resume only — the episode list
+/// is fetched lazily on open (see Ting39Source.episodePage). Resume fields are
+/// updated by the audiobook player as playback advances.
+@DriftAccessor(tables: [AudioBookmark])
+class AudioBookmarkDao extends DatabaseAccessor<AppDatabase>
+    with _$AudioBookmarkDaoMixin {
+  AudioBookmarkDao(super.db);
+
+  /// Add or refresh a saved book. On re-save the metadata is updated but the
+  /// resume progress is left intact.
+  Future<void> save(AudioBook book, {DateTime? now}) async {
+    final ts = now ?? DateTime.now();
+    final bookJson = jsonEncode(book.toJson());
+    await into(audioBookmark).insert(
+      AudioBookmarkCompanion.insert(
+        bookId: book.id,
+        bookJson: bookJson,
+        totalEpisodes: Value(book.totalEpisodes ?? 0),
+        savedAt: ts,
+      ),
+      onConflict: DoUpdate(
+        (_) => AudioBookmarkCompanion(
+          bookJson: Value(bookJson),
+          totalEpisodes: Value(book.totalEpisodes ?? 0),
+        ),
+        target: [audioBookmark.bookId],
+      ),
+    );
+  }
+
+  Future<void> remove(String bookId) =>
+      (delete(audioBookmark)..where((t) => t.bookId.equals(bookId))).go();
+
+  /// Persist resume position. Called as playback advances / on pause / on
+  /// episode change. No-op (silently) if the book isn't saved.
+  Future<void> updateProgress(
+    String bookId, {
+    required int episodeIndex,
+    required String episodeCid,
+    required String episodeTitle,
+    required int positionMs,
+    DateTime? now,
+  }) {
+    return (update(audioBookmark)..where((t) => t.bookId.equals(bookId))).write(
+      AudioBookmarkCompanion(
+        lastEpisodeIndex: Value(episodeIndex),
+        lastEpisodeCid: Value(episodeCid),
+        lastEpisodeTitle: Value(episodeTitle),
+        lastPositionMs: Value(positionMs),
+        lastPlayedAt: Value(now ?? DateTime.now()),
+      ),
+    );
+  }
+
+  Future<AudioBookmarkEntry?> findByBookId(String bookId) async {
+    final row = await (select(audioBookmark)
+          ..where((t) => t.bookId.equals(bookId)))
+        .getSingleOrNull();
+    return row == null ? null : _decode(row);
+  }
+
+  Stream<bool> watchIsSaved(String bookId) {
+    return (select(audioBookmark)..where((t) => t.bookId.equals(bookId)))
+        .watch()
+        .map((rows) => rows.isNotEmpty);
+  }
+
+  /// All saved books, most-recently-played (or saved) first.
+  Stream<List<AudioBookmarkEntry>> watchAll() {
+    return (select(audioBookmark)
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.lastPlayedAt),
+            (t) => OrderingTerm.desc(t.savedAt),
+          ]))
+        .watch()
+        .map((rows) => [
+              for (final r in rows)
+                if (_tryDecode(r) case final e?) e,
+            ]);
+  }
+
+  AudioBookmarkEntry? _tryDecode(AudioBookmarkData r) {
+    try {
+      return _decode(r);
+    } catch (_) {
+      return null; // skip corrupted rows rather than breaking the whole list
+    }
+  }
+
+  AudioBookmarkEntry _decode(AudioBookmarkData r) {
+    return AudioBookmarkEntry(
+      rowId: r.id,
+      book: AudioBook.fromJson(jsonDecode(r.bookJson) as Map<String, dynamic>),
+      totalEpisodes: r.totalEpisodes,
+      lastEpisodeIndex: r.lastEpisodeIndex,
+      lastEpisodeCid: r.lastEpisodeCid,
+      lastEpisodeTitle: r.lastEpisodeTitle,
+      lastPositionMs: r.lastPositionMs,
+      savedAt: r.savedAt,
+      lastPlayedAt: r.lastPlayedAt,
     );
   }
 }
