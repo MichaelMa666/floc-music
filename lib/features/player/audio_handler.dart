@@ -5,6 +5,7 @@ import 'package:just_audio/just_audio.dart';
 
 import '../../core/storage/database.dart';
 import '../../music_sdk/types.dart';
+import 'media_session_source.dart';
 import 'mode_preferences.dart';
 import 'play_url_resolver.dart';
 import 'playback_queue.dart';
@@ -46,6 +47,106 @@ class FlocAudioHandler extends BaseAudioHandler with SeekHandler {
   /// audiobook player wires its own `pause` here so the two independent
   /// players never talk over each other (they share one audio output).
   void Function()? onWillPlay;
+
+  // ---- 有声 bridge ----------------------------------------------------------
+  // The audiobook player lives outside this handler but shares the one media
+  // session. While it's active we mirror its state into [playbackState] /
+  // [mediaItem] (so the foreground service, lock-screen controls and wakelock
+  // stay alive in the background) and route transport commands to it.
+  MediaSessionSource? _external;
+  bool _externalActive = false;
+  final List<StreamSubscription<dynamic>> _externalSubs = [];
+  // Anchor of the last media-session broadcast, used to skip per-tick
+  // re-broadcasts during steady playback (see [_onExternalPosition]).
+  Duration? _extBroadcastPos;
+  DateTime? _extBroadcastAt;
+
+  bool get isExternalActive => _externalActive;
+
+  /// Register the 有声 player so the media session can mirror it.
+  void attachExternalSource(MediaSessionSource source) => _external = source;
+
+  /// The audiobook took over the audio output: stop the music player, mirror
+  /// the audiobook's state into the media session and route transport to it.
+  void activateExternal() {
+    final ext = _external;
+    if (ext == null || _externalActive) return;
+    _externalActive = true;
+    _player.stop(); // free the music player; the two share one output
+    mediaItem.add(ext.currentMediaItem);
+    _externalSubs
+      ..add(ext.playingStream.listen((_) => _broadcastExternalState()))
+      ..add(ext.positionStream.listen(_onExternalPosition))
+      ..add(ext.durationStream.listen((_) => _broadcastExternalState()))
+      ..add(ext.mediaItemStream.listen((m) {
+        if (_externalActive) mediaItem.add(m);
+      }));
+    _broadcastExternalState();
+  }
+
+  /// The audiobook relinquished the output (it stopped, or the music player is
+  /// about to start): stop mirroring and hand the media session back.
+  void deactivateExternal() {
+    if (!_externalActive) return;
+    _externalActive = false;
+    for (final s in _externalSubs) {
+      s.cancel();
+    }
+    _externalSubs.clear();
+    _extBroadcastPos = null;
+    _extBroadcastAt = null;
+  }
+
+  /// The audiobook's `positionStream` ticks ~5×/sec. audio_service already
+  /// extrapolates the lock-screen scrubber from the last `updatePosition` +
+  /// `speed` + wall-clock, so re-broadcasting on every tick is pure waste — it
+  /// hammers the platform media-session channel for the whole listening
+  /// session and is the main reason Android flags background battery use.
+  ///
+  /// Only re-anchor when the position can't be explained by steady playback
+  /// (a seek, an auto-advance, or a buffering stall) or after a long quiet
+  /// gap. During normal playback this drops broadcasts from ~5/sec to ~0.
+  void _onExternalPosition(Duration pos) {
+    final ext = _external;
+    if (ext == null || !_externalActive) return;
+    final lastPos = _extBroadcastPos;
+    final lastAt = _extBroadcastAt;
+    if (lastPos != null && lastAt != null) {
+      final elapsed = DateTime.now().difference(lastAt);
+      final expected = lastPos + elapsed * ext.speed;
+      final drift = (pos - expected).abs();
+      if (drift < const Duration(seconds: 2) &&
+          elapsed < const Duration(seconds: 10)) {
+        return;
+      }
+    }
+    _broadcastExternalState();
+  }
+
+  void _broadcastExternalState() {
+    final ext = _external;
+    if (ext == null || !_externalActive) return;
+    _extBroadcastPos = ext.position;
+    _extBroadcastAt = DateTime.now();
+    final playing = ext.playing;
+    playbackState.add(
+      playbackState.value.copyWith(
+        controls: [
+          MediaControl.skipToPrevious,
+          playing ? MediaControl.pause : MediaControl.play,
+          MediaControl.skipToNext,
+        ],
+        systemActions: const {MediaAction.seek},
+        androidCompactActionIndices: const [0, 1, 2],
+        processingState: AudioProcessingState.ready,
+        playing: playing,
+        updatePosition: ext.position,
+        bufferedPosition: ext.bufferedPosition,
+        speed: ext.speed,
+        queueIndex: null,
+      ),
+    );
+  }
 
   final StreamController<PlaybackQueue?> _queueController =
       StreamController<PlaybackQueue?>.broadcast();
@@ -126,24 +227,39 @@ class FlocAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> play() {
+    if (_externalActive) return _external!.play();
     onWillPlay?.call();
     return _player.play();
   }
 
   @override
-  Future<void> pause() => _player.pause();
+  Future<void> pause() {
+    if (_externalActive) return _external!.pause();
+    return _player.pause();
+  }
 
   @override
   Future<void> stop() async {
+    if (_externalActive) {
+      await _external!.stopSource();
+      return;
+    }
     await _player.stop();
     await super.stop();
   }
 
   @override
-  Future<void> seek(Duration position) => _player.seek(position);
+  Future<void> seek(Duration position) {
+    if (_externalActive) return _external!.seekTo(position);
+    return _player.seek(position);
+  }
 
   @override
   Future<void> skipToNext() async {
+    if (_externalActive) {
+      await _external!.skipNext();
+      return;
+    }
     final q = _queue;
     if (q == null || !q.canGoNext) return;
     _updateQueue(q.next());
@@ -194,6 +310,10 @@ class FlocAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> skipToPrevious() async {
+    if (_externalActive) {
+      await _external!.skipPrev();
+      return;
+    }
     final q = _queue;
     if (q == null || !q.canGoPrev) return;
     _updateQueue(q.prev());
@@ -232,6 +352,7 @@ class FlocAudioHandler extends BaseAudioHandler with SeekHandler {
   void _wireJustAudioToAudioService() {
     _player.playbackEventStream.listen(_broadcastState);
     _player.processingStateStream.listen((state) async {
+      if (_externalActive) return; // audiobook owns the session
       if (state == ProcessingState.completed) {
         await _onTrackCompleted();
       }
@@ -251,6 +372,7 @@ class FlocAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   void _broadcastState(PlaybackEvent event) {
+    if (_externalActive) return; // the media session mirrors the audiobook
     final playing = _player.playing;
     playbackState.add(
       playbackState.value.copyWith(
@@ -289,6 +411,7 @@ class FlocAudioHandler extends BaseAudioHandler with SeekHandler {
   );
 
   Future<void> dispose() async {
+    deactivateExternal();
     await _queueController.close();
     await _player.dispose();
   }

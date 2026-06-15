@@ -101,21 +101,37 @@ class AppDependencies {
       config: const AudioServiceConfig(
         androidNotificationChannelId: 'com.floc.music.channel',
         androidNotificationChannelName: 'Floc Music',
-        androidNotificationOngoing: true,
-        androidStopForegroundOnPause: true,
+        // Keep the foreground service alive while paused. Tearing it down on
+        // pause would kill the audiobook player's background playback (it
+        // rides this same media session), and on screen-off the OS would then
+        // suspend / kill the process. (An *ongoing* notification would force
+        // stop-on-pause, so the notification is left dismissible instead.)
+        androidNotificationOngoing: false,
+        androidStopForegroundOnPause: false,
       ),
     );
 
-    // 有声: independent audiobook source + player. They share one audio
-    // output with the music handler, so wire a mutual pause handshake.
+    // 有声: independent audiobook source + player, but it shares the one media
+    // session with the music handler so it keeps the foreground service +
+    // wakelock in the background. On activation it pauses the music player and
+    // asks the handler to mirror it; the music handler symmetrically takes the
+    // session back (and pauses the audiobook) when it starts playing.
     final ting39Source = Ting39Source(Ting39Client(dio: dio));
     final audioBookPlayer = AudioBookPlayer(
       source: ting39Source,
       dao: db.audioBookmarkDao,
       prefs: prefs,
-      onActivate: () => audioHandler.pause(),
+      onActivate: () async {
+        await audioHandler.pause();
+        audioHandler.activateExternal();
+      },
+      onDeactivate: () => audioHandler.deactivateExternal(),
     );
-    audioHandler.onWillPlay = () => audioBookPlayer.pause();
+    audioHandler.attachExternalSource(audioBookPlayer);
+    audioHandler.onWillPlay = () {
+      audioBookPlayer.pause();
+      audioHandler.deactivateExternal();
+    };
 
     return AppDependencies(
       dio: dio,

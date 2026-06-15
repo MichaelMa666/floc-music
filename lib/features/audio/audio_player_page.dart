@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/tokens.dart';
+import '../../core/toast/floc_toast.dart';
 import 'audio_book_player.dart';
 import 'audio_providers.dart';
 
@@ -38,7 +39,7 @@ class AudioPlayerPage extends ConsumerWidget {
         child: SafeArea(
           child: Column(
             children: [
-              _TopBar(title: now.book.name),
+              _TopBar(title: now.book.name, onRefresh: player.reload),
               const Spacer(),
               _Cover(cover: now.book.cover),
               const SizedBox(height: 28),
@@ -63,11 +64,27 @@ class AudioPlayerPage extends ConsumerWidget {
                     : '第 ${now.index + 1} 集',
                 style: const TextStyle(fontSize: 13, color: kTextSecondary),
               ),
+              if (now.resolving && now.status != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  now.status!,
+                  style: const TextStyle(fontSize: 13, color: kTextSecondary),
+                ),
+              ],
               if (now.error != null) ...[
                 const SizedBox(height: 10),
                 Text(
                   now.error!,
                   style: const TextStyle(fontSize: 13, color: kDanger),
+                ),
+                const SizedBox(height: 2),
+                TextButton.icon(
+                  onPressed: player.reload,
+                  icon: const Icon(Icons.refresh, size: 18, color: kAccent),
+                  label: const Text(
+                    '重试',
+                    style: TextStyle(fontSize: 14, color: kAccent),
+                  ),
                 ),
               ],
               const Spacer(),
@@ -87,7 +104,8 @@ class AudioPlayerPage extends ConsumerWidget {
 
 class _TopBar extends StatelessWidget {
   final String title;
-  const _TopBar({required this.title});
+  final VoidCallback onRefresh;
+  const _TopBar({required this.title, required this.onRefresh});
 
   @override
   Widget build(BuildContext context) {
@@ -113,7 +131,15 @@ class _TopBar extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 48),
+          IconButton(
+            icon: const Icon(Icons.refresh, size: 24),
+            color: kTextPrimary,
+            tooltip: '刷新当前集',
+            onPressed: () {
+              FlocToast.show(context, message: '正在刷新当前集', icon: Icons.refresh);
+              onRefresh();
+            },
+          ),
         ],
       ),
     );

@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:audio_service/audio_service.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/storage/database.dart';
+import '../player/media_session_source.dart';
 import 'ting39/ting39_models.dart';
 import 'ting39/ting39_source.dart';
 
@@ -26,6 +28,10 @@ class AudioBookNowPlaying {
   final bool resolving;
   final String? error;
 
+  /// Live human-readable progress while [resolving] (phase + attempt), shown on
+  /// the loading screen so a long load is legible instead of a mystery spinner.
+  final String? status;
+
   const AudioBookNowPlaying({
     required this.book,
     required this.index,
@@ -34,6 +40,7 @@ class AudioBookNowPlaying {
     required this.known,
     this.resolving = false,
     this.error,
+    this.status,
   });
 
   bool get hasNext => total > 0 && index < total - 1;
@@ -45,25 +52,34 @@ class AudioBookNowPlaying {
       known.isNotEmpty && known.last.index < total - 1;
 }
 
-/// Standalone audiobook player — its own [AudioPlayer], independent of the
-/// music [FlocAudioHandler]. Plays by `(bookId, cid)` so it can start instantly
-/// without the full episode list, then loads episodes lazily (one 50-item
-/// directory page at a time) around the current position for prev/next/选集.
-/// Persists resume progress (episode index + offset) to [AudioBookmarkDao].
+/// Standalone audiobook player — its own [AudioPlayer]. Each episode is loaded
+/// as a single audio source; advancing (auto at end-of-episode, or via
+/// next/prev) always does a *fresh* resolve of that episode's URL. We don't
+/// pre-buffer the next episode: ting39's signed URLs are flaky enough that a
+/// pre-resolved one often goes stale before we reach it, so the only reliable
+/// path is to resolve on demand (the same thing the 刷新 button does). Plays by
+/// `(bookId, cid)` so it can start without the full episode list, then loads
+/// episodes lazily (one 50-item directory page at a time) around the current
+/// position for prev/next/选集. Persists resume progress (episode index +
+/// offset) to [AudioBookmarkDao].
 ///
-/// The two players share one audio output, so [onActivate] is invoked right
-/// before playback starts to pause the music handler; the music handler calls
-/// [pause] symmetrically.
-class AudioBookPlayer {
+/// The player shares the one [audio_service] media session with the music
+/// handler by implementing [MediaSessionSource]: [onActivate] pauses the music
+/// handler and asks it to mirror this player (which is what keeps the Android
+/// foreground service + wakelock alive in the background), and [onDeactivate]
+/// hands the session back when this player stops.
+class AudioBookPlayer implements MediaSessionSource {
   AudioBookPlayer({
     required Ting39Source source,
     required AudioBookmarkDao dao,
     required SharedPreferences prefs,
     Future<void> Function()? onActivate,
+    void Function()? onDeactivate,
   })  : _source = source,
         _dao = dao,
         _prefs = prefs,
-        _onActivate = onActivate {
+        _onActivate = onActivate,
+        _onDeactivate = onDeactivate {
     _skipIntro = Duration(milliseconds: prefs.getInt(_kIntroKey) ?? 0);
     _skipOutro = Duration(milliseconds: prefs.getInt(_kOutroKey) ?? 0);
     _wire();
@@ -73,6 +89,7 @@ class AudioBookPlayer {
   final AudioBookmarkDao _dao;
   final SharedPreferences _prefs;
   final Future<void> Function()? _onActivate;
+  final void Function()? _onDeactivate;
   final AudioPlayer _player = AudioPlayer();
 
   // 掐头去尾 — skip this much off the start (片头) and end (片尾) of every
@@ -94,10 +111,6 @@ class AudioBookPlayer {
     _skipOutro = d < Duration.zero ? Duration.zero : d;
     await _prefs.setInt(_kOutroKey, _skipOutro.inMilliseconds);
   }
-
-  // Preloaded (resolved) next-episode audio URLs, keyed by global index, so
-  // advancing skips the slow guarded resolve. Signed URLs expire, hence a TTL.
-  final Map<int, _Preloaded> _preload = {};
 
   // 定时关闭 (sleep timer): pauses playback when it elapses. Ticks once a
   // second so the UI can show a live countdown.
@@ -155,34 +168,38 @@ class AudioBookPlayer {
   AudioBookNowPlaying? get nowPlaying => _now;
   Stream<AudioBookNowPlaying?> get nowPlayingStream => _nowController.stream;
 
+  @override
   Stream<Duration> get positionStream => _player.positionStream;
+  @override
   Stream<Duration?> get durationStream => _player.durationStream;
+  @override
   Stream<bool> get playingStream => _player.playingStream;
+  @override
   bool get playing => _player.playing;
+  @override
   double get speed => _player.speed;
+  @override
+  Duration get position => _player.position;
+  @override
+  Duration get bufferedPosition => _player.bufferedPosition;
+  @override
+  bool get hasNext => _now?.hasNext ?? false;
+  @override
+  bool get hasPrev => _now?.hasPrev ?? false;
+
+  Duration? get duration => _player.duration;
 
   // Guards a stale resolve (user skipped again mid-resolve) from setting the
   // wrong source.
   int _resolveToken = 0;
   DateTime? _lastSaved;
-  // Which episode index we've already done an end-of-episode preload refresh
-  // for, so it fires only once per episode.
-  int? _endPreloadedForIndex;
+  // Throttles automatic reload-on-error so a permanently-dead stream can't spin.
+  DateTime? _lastAutoReload;
 
   void _wire() {
     _player.positionStream.listen((pos) {
       if (_current == null) return;
       final dur = _player.duration;
-      // Refresh the next episode's preloaded URL as this one nears its end, so
-      // the URL is freshly signed at switch time (the start-of-episode preload
-      // can be 20+ min stale on a long chapter). Fires once per episode.
-      if (dur != null &&
-          dur > const Duration(seconds: 90) &&
-          dur - pos <= const Duration(seconds: 60) &&
-          _endPreloadedForIndex != _index) {
-        _endPreloadedForIndex = _index;
-        _preloadNext(_index, force: true);
-      }
       // 片尾: once we cross (duration - 片尾) treat the episode as finished and
       // auto-advance early, skipping the trailing narration.
       if (!_outroDone &&
@@ -191,7 +208,7 @@ class AudioBookPlayer {
           dur > _skipOutro &&
           pos >= dur - _skipOutro) {
         _outroDone = true;
-        _onCompleted();
+        _advanceForOutro();
         return;
       }
       if (!_player.playing) return;
@@ -203,9 +220,17 @@ class AudioBookPlayer {
       _lastSaved = stamp;
       _persist(pos);
     });
+    // Episode finished playing → auto-advance to the next one with a fresh
+    // resolve (no pre-buffered queue to fall through to anymore).
     _player.processingStateStream.listen((state) {
       if (state == ProcessingState.completed) _onCompleted();
     });
+    // A runtime playback error (stream died, signed URL expired mid-play):
+    // auto-refresh the current episode, throttled so it can't loop forever.
+    _player.playbackEventStream.listen(
+      (_) {},
+      onError: (Object e, StackTrace _) => _onPlaybackError(e),
+    );
   }
 
   // ---- entry points ---------------------------------------------------------
@@ -223,10 +248,9 @@ class AudioBookPlayer {
     required int total,
     Duration startAt = Duration.zero,
   }) async {
-    // Fresh book → reset the window + preload cache.
+    // Fresh book → reset the loaded episode window.
     if (_book?.id != book.id) {
       _known.clear();
-      _preload.clear();
     }
     _book = book;
     _total = total > 0 ? total : (book.totalEpisodes ?? 0);
@@ -239,7 +263,7 @@ class AudioBookPlayer {
         );
     // Emit immediately so a freshly-pushed player page shows the book + a
     // loading spinner right away (it never sees a null snapshot and pops).
-    _emit(resolving: true);
+    _setStatus('准备播放…');
     if (cid != null) {
       await _playAt(index, cid, title: title, startAt: startAt);
     } else {
@@ -267,12 +291,17 @@ class AudioBookPlayer {
       // we fetch (crossing a page boundary on next / 选集 hits the network).
       _index = index;
       _current = AudioEpisode(cid: '', title: '第 ${index + 1} 集', index: index);
-      _emit(resolving: true);
-      await _loadPage(Ting39Source.pageForIndex(index));
+      _setStatus('加载目录…');
+      // Bounded — a stuck directory fetch must not hang episode switching; if
+      // it times out we fall through to the "找不到该集" error below.
+      try {
+        await _loadPage(Ting39Source.pageForIndex(index))
+            .timeout(const Duration(seconds: 30));
+      } catch (_) {}
       ep = _known[index];
     }
     if (ep == null) {
-      _emit(resolving: false, error: '找不到该集');
+      _emit(resolving: false, error: '找不到该集（请重试）');
       return;
     }
     await _playAt(index, ep.cid, title: ep.title);
@@ -299,6 +328,13 @@ class AudioBookPlayer {
     }
   }
 
+  @override
+  Future<void> play() async {
+    await _onActivate?.call();
+    _player.play();
+  }
+
+  @override
   Future<void> pause() async {
     await _player.pause();
     await _persist(_player.position);
@@ -307,11 +343,36 @@ class AudioBookPlayer {
   Future<void> seek(Duration position) => _player.seek(position);
   Future<void> setSpeed(double speed) => _player.setSpeed(speed);
 
+  @override
+  Future<void> seekTo(Duration position) => _player.seek(position);
+  @override
+  Future<void> skipNext() => next();
+  @override
+  Future<void> skipPrev() => previous();
+  @override
+  Future<void> stopSource() => stop();
+
+  /// Re-resolve and reload the current episode from where it was playing.
+  /// Surfaced as a 刷新 button and triggered automatically on a playback error
+  /// — both recover from a dead stream or an expired signed URL.
+  Future<void> reload() async {
+    final book = _book;
+    final ep = _current;
+    if (book == null || ep == null) return;
+    final resumeAt = _player.position;
+    if (ep.cid.isEmpty) {
+      await goto(_index);
+      return;
+    }
+    await _playAt(_index, ep.cid, title: ep.title, startAt: resumeAt);
+  }
+
   Future<void> stop() async {
     await _player.stop();
     _book = null;
     _current = null;
     _known.clear();
+    _onDeactivate?.call();
     _emitNull();
   }
 
@@ -325,6 +386,31 @@ class AudioBookPlayer {
     if (maxIdx >= _total - 1) return;
     await _loadPage(Ting39Source.pageForIndex(maxIdx + 1));
   }
+
+  // ---- media session bridge -------------------------------------------------
+
+  @override
+  MediaItem? get currentMediaItem {
+    final now = _now;
+    return now == null ? null : _mediaItemFor(now);
+  }
+
+  @override
+  Stream<MediaItem?> get mediaItemStream =>
+      _nowController.stream.map((n) => n == null ? null : _mediaItemFor(n));
+
+  MediaItem _mediaItemFor(AudioBookNowPlaying now) => MediaItem(
+        id: '${now.book.id}#${now.index}',
+        title: now.episode.title,
+        artist: (now.book.author != null && now.book.author!.isNotEmpty)
+            ? now.book.author
+            : now.book.name,
+        album: now.book.name,
+        artUri: (now.book.cover != null && now.book.cover!.isNotEmpty)
+            ? Uri.tryParse(now.book.cover!)
+            : null,
+        duration: _player.duration,
+      );
 
   // ---- internals ------------------------------------------------------------
 
@@ -347,19 +433,32 @@ class AudioBookPlayer {
     // Resolution / load can fail transiently (反爬验证抖动、限流、签名地址过期).
     // Retry a few times with backoff — the same recovery the user gets by
     // manually switching episodes — and only surface an error if it sticks.
-    // Each retry re-resolves a *fresh* URL (skips the preload cache, which may
-    // be exactly what expired).
+    // Each attempt re-resolves a *fresh* URL, since that's often what expired.
     const maxAttempts = 4;
     Object? lastError;
+    // Which phase the latest attempt died in — so the surfaced error tells us
+    // (and the user) whether resolution or audio-loading is the culprit.
+    var lastPhase = 'resolve';
     for (var attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
-        final url = await _resolveUrl(index, cid, fresh: attempt > 1);
+        lastPhase = 'resolve';
+        _setStatus('解析音频 ($attempt/$maxAttempts)…');
+        // The player.html hop is slow (~10s) and the guard can retry; give it
+        // headroom but never wait forever — a stuck await is an endless spinner.
+        final url = await _source
+            .resolveAudioUrl(book.id, cid)
+            .timeout(const Duration(seconds: 25));
         if (token != _resolveToken) return;
-        // setUrl completes once the source is loaded (returns its duration) —
-        // that's our "ready" signal. NOTE: just_audio's play() Future only
-        // completes when playback *ends*, so it must NOT be awaited here or
-        // the resolving flag would never clear.
-        final dur = await _player.setUrl(url);
+        lastPhase = 'load';
+        _setStatus('加载音频 ($attempt/$maxAttempts)…');
+        // setAudioSource completes once the source is loaded (returns its
+        // duration) — that's our "ready" signal. just_audio's play() Future
+        // only completes when playback *ends*, so it must NOT be awaited or
+        // the resolving flag would never clear. Cap it too: an iOS-incompatible
+        // stream can sit "loading" forever without ever erroring or readying.
+        final dur = await _player
+            .setAudioSource(AudioSource.uri(Uri.parse(url)))
+            .timeout(const Duration(seconds: 25));
         if (token != _resolveToken) return;
         // 片头: starting fresh → skip the intro; resuming → honour saved offset.
         final seekTo = startAt > Duration.zero ? startAt : _skipIntro;
@@ -370,8 +469,7 @@ class AudioBookPlayer {
         _player.play();
         _lastSaved = null;
         await _persist(seekTo);
-        _prefetchWindow(index); // background — for prev/next/选集
-        _preloadNext(index); // background — resolve next episode's URL ahead
+        _prefetchWindow(index); // background — load titles for prev/next/选集
         return;
       } catch (e) {
         if (token != _resolveToken) return;
@@ -383,56 +481,14 @@ class AudioBookPlayer {
         }
       }
     }
-    _emit(resolving: false, error: _friendly(lastError ?? '播放失败'));
-  }
-
-  /// Resolve [cid]'s audio URL. Uses a fresh preloaded result when available
-  /// unless [fresh] is set (used on retry, where the cached/preloaded URL may
-  /// be the thing that expired).
-  Future<String> _resolveUrl(int index, String cid, {bool fresh = false}) async {
-    if (!fresh) {
-      final pre = _preload[index];
-      if (pre != null &&
-          pre.cid == cid &&
-          DateTime.now().difference(pre.resolvedAt) <
-              const Duration(minutes: 30)) {
-        return pre.url;
-      }
-    } else {
-      _preload.remove(index); // drop a possibly-stale preload before retrying
-    }
-    return _source.resolveAudioUrl(_book!.id, cid);
-  }
-
-  /// Background-resolve the next episode's audio URL so advancing is instant.
-  /// Keeps only the immediate next entry to bound memory and avoid serving a
-  /// stale (expired) signed URL. [force] re-resolves even if already cached
-  /// (used near the end of an episode to get a freshly-signed URL).
-  Future<void> _preloadNext(int currentIndex, {bool force = false}) async {
-    final book = _book;
-    if (book == null) return;
-    final nextIndex = currentIndex + 1;
-    if (_total > 0 && nextIndex >= _total) return;
-    var ep = _known[nextIndex];
-    if (ep == null) {
-      await _loadPage(Ting39Source.pageForIndex(nextIndex));
-      ep = _known[nextIndex];
-    }
-    if (ep == null || _book?.id != book.id) return;
-    if (!force && _preload[nextIndex]?.cid == ep.cid) return; // already done
-    try {
-      final url = await _source.resolveAudioUrl(book.id, ep.cid);
-      if (_book?.id != book.id) return; // book changed mid-resolve
-      _preload
-        ..clear()
-        ..[nextIndex] = _Preloaded(ep.cid, url, DateTime.now());
-    } catch (_) {
-      // Preload is best-effort; a miss just means a normal resolve on advance.
-    }
+    final msg = lastPhase == 'load'
+        ? '音频加载失败（音源在本机不兼容或超时）'
+        : _friendly(lastError ?? '解析失败');
+    _emit(resolving: false, error: msg);
   }
 
   /// Background-load the page holding [index] (for titles + neighbours) and,
-  /// when near a page boundary, the next page so auto-advance is seamless.
+  /// when near a page boundary, the next page so prev/next/选集 has context.
   void _prefetchWindow(int index) {
     final page = Ting39Source.pageForIndex(index);
     _loadPage(page);
@@ -488,6 +544,17 @@ class AudioBookPlayer {
     if (_total <= 0) _total = _book?.totalEpisodes ?? 0;
   }
 
+  /// 片尾 reached: fresh-resolve the next episode, or just persist the finished
+  /// position at the end of the book.
+  Future<void> _advanceForOutro() async {
+    final now = _now;
+    if (now == null || !now.hasNext) {
+      await _persist(Duration.zero);
+      return;
+    }
+    await goto(_index + 1);
+  }
+
   Future<void> _onCompleted() async {
     final now = _now;
     if (now == null) return;
@@ -496,6 +563,19 @@ class AudioBookPlayer {
     } else {
       await _persist(Duration.zero);
     }
+  }
+
+  void _onPlaybackError(Object e) {
+    if (_book == null || _current == null) return;
+    final now = DateTime.now();
+    if (_lastAutoReload != null &&
+        now.difference(_lastAutoReload!) < const Duration(seconds: 8)) {
+      _emit(resolving: false, error: _friendly(e));
+      return;
+    }
+    _lastAutoReload = now;
+    _emit(resolving: true);
+    reload();
   }
 
   Future<void> _persist(Duration position) async {
@@ -532,8 +612,18 @@ class AudioBookPlayer {
       known: known,
       resolving: resolving,
       error: error,
+      status: resolving ? _statusText : null,
     );
     _nowController.add(_now);
+  }
+
+  // Live progress text shown while resolving. The leading tag identifies this
+  // build so a screenshot confirms which code is actually running.
+  static const _buildTag = 'T3';
+  String? _statusText;
+  void _setStatus(String s) {
+    _statusText = '$_buildTag · $s';
+    _emit(resolving: true);
   }
 
   void _emitNull() {
@@ -554,12 +644,4 @@ class AudioBookPlayer {
     await _nowController.close();
     await _player.dispose();
   }
-}
-
-/// A resolved next-episode URL held for instant playback on advance.
-class _Preloaded {
-  final String cid;
-  final String url;
-  final DateTime resolvedAt;
-  const _Preloaded(this.cid, this.url, this.resolvedAt);
 }

@@ -40,7 +40,15 @@ class Ting39Client {
   ///
   /// Throws [Ting39Exception] on HTTP failure or if the guard never clears.
   Future<String> getHtml(String url, {String? referer}) async {
+    // Hard overall cap, checked between attempts. Without it a flaky guard or a
+    // slow server could grind for minutes (6 retries × a 30s receive timeout =
+    // up to 3 min PER call, and a page-load does two of them) — which is how
+    // the player ended up "loading" for 10+ minutes. Past the deadline we bail
+    // and let the caller surface a clear error instead of spinning.
+    final sw = Stopwatch()..start();
+    const deadline = Duration(seconds: 25);
     for (var attempt = 0; attempt < 6; attempt++) {
+      if (sw.elapsed > deadline) break;
       final html = await _rawGet(url, referer: referer);
       final token = _extractGuardToken(html);
       if (token == null) return html; // real content
@@ -57,6 +65,10 @@ class Ting39Client {
         url,
         options: Options(
           responseType: ResponseType.plain,
+          // player.html legitimately takes ~10s server-side (anti-bot delay);
+          // the shared dio's 15s receive timeout is too tight under any extra
+          // slowness, so widen it just for ting39's HTML hops.
+          receiveTimeout: const Duration(seconds: 30),
           headers: {
             'User-Agent': _ua,
             'Accept':
