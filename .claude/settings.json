@@ -15,7 +15,17 @@
       "Bash(node *)",
       "Edit(**)",
       "Write(**)",
-      "Read(**)"
+      "Read(**)",
+      "Bash(dart run *)",
+      "Bash(python3 -c ' *)",
+      "Bash(cd /Users/maxiaobo/workspace/my/projects/floc-music && dart run tool/ting39_probe.dart 2>&1 | sed -n '/detail/,/episodes/p')",
+      "Bash(sort -t= -k2 -n)",
+      "Bash(chmod +x scripts/build_apk.sh)",
+      "Bash(bash -n scripts/build_apk.sh)",
+      "Bash(scripts/build_apk.sh --help)",
+      "Bash(sips -g pixelWidth -g pixelHeight -g hasAlpha bea5e63a-4c5e-4a2c-baf8-935c57126f86.png)",
+      "Bash(sips -z 1024 1024 assets/icon/app_icon.png)",
+      "Bash(sips -g pixelWidth -g pixelHeight assets/icon/app_icon.png)"
     ],
     "deny": [
       "Bash(rm -rf /*)",

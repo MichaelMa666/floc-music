@@ -12,7 +12,7 @@
 #   scripts/build_apk.sh --install      # 出包后用 adb 装到已连接设备
 # 开关可组合，例如:  scripts/build_apk.sh --clean --codegen
 #
-# 产物会复制到  dist/  目录，文件名带版本号和时间戳。
+# 产物会复制到  dist/  目录，固定文件名（带版本号+架构），每次覆盖上一个包。
 
 set -euo pipefail
 
@@ -69,7 +69,6 @@ fi
 
 # 读取版本号 (pubspec 的 "version: 1.0.0+1" → 1.0.0-1)
 VERSION="$(grep '^version:' pubspec.yaml | awk '{print $2}' | tr '+' '-')"
-STAMP="$(date +%Y%m%d-%H%M)"
 OUT_DIR="$ROOT_DIR/dist"
 mkdir -p "$OUT_DIR"
 
@@ -80,7 +79,9 @@ if [ ! -f "$APK_SRC" ]; then
   exit 1
 fi
 
-DEST="$OUT_DIR/floc_music-${VERSION}-${ABI_SUFFIX}-${STAMP}.apk"
+# 固定文件名（不带时间戳）。先删掉同架构的旧包，确保 dist/ 里只留最新的一个。
+rm -f "$OUT_DIR"/floc_music-*-"${ABI_SUFFIX}".apk
+DEST="$OUT_DIR/floc_music-${VERSION}-${ABI_SUFFIX}.apk"
 cp "$APK_SRC" "$DEST"
 
 echo ""
