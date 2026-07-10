@@ -1,0 +1,113 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+
+import '../audiobook_source.dart';
+
+/// Low-level HTTP client for ting55.com (恋听网).
+///
+/// Unlike ting39 there is no anti-bot guard to solve — pages are plain HTML.
+/// The catch is that the origin is flaky (frequent connect/receive timeouts),
+/// so every hop retries a couple of times before giving up. A desktop UA is
+/// used because the mobile host (m.ting55.com) serves a different markup.
+///
+/// Two shapes are needed: [getHtml] for the book / play pages, and [postForm]
+/// for the `/nlinka` endpoint that hands back the signed audio URL.
+class Ting55Client {
+  Ting55Client({required Dio dio, this.baseUrl = 'https://ting55.com'})
+      : _dio = dio;
+
+  final Dio _dio;
+  final String baseUrl;
+
+  static const String _ua =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+      '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+
+  static const _maxAttempts = 3;
+
+  /// GET [url] and return its HTML. [referer] is sent for the play page hop.
+  Future<String> getHtml(String url, {String? referer}) async {
+    return _withRetry(() async {
+      final resp = await _dio.get<String>(
+        url,
+        options: Options(
+          responseType: ResponseType.plain,
+          receiveTimeout: const Duration(seconds: 20),
+          headers: {
+            'User-Agent': _ua,
+            'Accept':
+                'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Referer': referer ?? '$baseUrl/',
+          },
+        ),
+      );
+      _check(resp);
+      return resp.data ?? '';
+    });
+  }
+
+  /// POST form-encoded [data] to [path] (e.g. `/nlinka`) with the ajax headers
+  /// the site's player sends, and decode the JSON response.
+  Future<Map<String, dynamic>> postForm(
+    String path, {
+    required Map<String, String> data,
+    required Map<String, String> headers,
+    String? referer,
+  }) async {
+    return _withRetry(() async {
+      final resp = await _dio.post<String>(
+        '$baseUrl$path',
+        data: data,
+        options: Options(
+          responseType: ResponseType.plain,
+          contentType: Headers.formUrlEncodedContentType,
+          receiveTimeout: const Duration(seconds: 20),
+          headers: {
+            'User-Agent': _ua,
+            'X-Requested-With': 'XMLHttpRequest',
+            'Referer': referer ?? '$baseUrl/',
+            ...headers,
+          },
+        ),
+      );
+      _check(resp);
+      final body = resp.data ?? '';
+      try {
+        final decoded = jsonDecode(body);
+        if (decoded is Map<String, dynamic>) return decoded;
+        throw const Ting55Exception('接口返回格式异常');
+      } on FormatException {
+        throw const Ting55Exception('接口返回解析失败');
+      }
+    });
+  }
+
+  Future<T> _withRetry<T>(Future<T> Function() run) async {
+    Object? lastError;
+    for (var attempt = 1; attempt <= _maxAttempts; attempt++) {
+      try {
+        return await run();
+      } on Ting55Exception {
+        rethrow; // an HTTP-status error won't fix itself by retrying
+      } on DioException catch (e) {
+        lastError = e;
+        if (attempt < _maxAttempts) {
+          await Future.delayed(Duration(milliseconds: 500 * attempt));
+        }
+      }
+    }
+    throw Ting55Exception(
+      '网络错误: ${lastError is DioException ? lastError.message : lastError}',
+    );
+  }
+
+  void _check(Response resp) {
+    final code = resp.statusCode ?? 0;
+    if (code >= 400) throw Ting55Exception('HTTP $code', statusCode: code);
+  }
+}
+
+class Ting55Exception extends AudiobookException {
+  const Ting55Exception(super.message, {super.statusCode});
+}

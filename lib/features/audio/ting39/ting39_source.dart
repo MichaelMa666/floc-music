@@ -1,5 +1,6 @@
+import '../audiobook_models.dart';
+import '../audiobook_source.dart';
 import 'ting39_client.dart';
-import 'ting39_models.dart';
 
 /// High-level ting39 audiobook source: search → book detail → full episode
 /// list → playable audio URL. All HTML parsing lives here; [Ting39Client]
@@ -8,16 +9,24 @@ import 'ting39_models.dart';
 /// Parsing is regex-based on purpose — pulling in an HTML package for four
 /// stable, well-known page shapes isn't worth the dependency, and the markup
 /// here is hand-written PHP templates that don't move much.
-class Ting39Source {
+class Ting39Source extends AudiobookSource {
   Ting39Source(this._client);
 
   final Ting39Client _client;
   String get _base => _client.baseUrl;
 
+  @override
+  String get sourceId => 'ting39';
+
+  /// ting39 needs a fresh per-session directory token before paging episodes.
+  @override
+  bool get needsDirToken => true;
+
   // ---- Search ---------------------------------------------------------------
 
   /// Search audiobooks by keyword. Returns lightweight [AudioBook]s (id, name,
   /// cover, intro, author); [dirPath] is filled in later by [bookDetail].
+  @override
   Future<List<AudioBook>> search(String keyword) async {
     final kw = keyword.trim();
     if (kw.isEmpty) return const [];
@@ -73,6 +82,7 @@ class Ting39Source {
   /// the [AudioBook.dirPath] needed to page the full episode list. The dirPath
   /// is a per-session token, so always refetch rather than trusting a cached
   /// one.
+  @override
   Future<AudioBook> bookDetail(String bookId) async {
     final html = await _client.getHtml('$_base/book/$bookId.html');
     final name = _clean(
@@ -113,16 +123,15 @@ class Ting39Source {
   // ---- Episode list (windowed / lazy) --------------------------------------
 
   /// Episodes per chapter-directory page on ting39.
-  static const int episodesPerPage = 50;
-
-  /// Which 1-based directory page holds the episode at global [index].
-  static int pageForIndex(int index) => (index ~/ episodesPerPage) + 1;
+  @override
+  int get episodesPerPage => 50;
 
   /// Fetch a single page of the chapter directory (ascending). Episodes come
   /// back with their *global* [AudioEpisode.index] already set —
   /// `(page-1)*50 + positionOnPage` — so callers can window/merge by index
   /// without crawling the whole book. [book.dirPath] must be a fresh token
   /// (call [bookDetail] first; never reuse a persisted one).
+  @override
   Future<List<AudioEpisode>> episodePage(AudioBook book, int page) async {
     final dir = book.dirPath;
     if (dir == null || dir.isEmpty) {
@@ -160,6 +169,7 @@ class Ting39Source {
   /// Two hops: the episode page embeds a `player.html` iframe whose `site`
   /// param identifies the audio mirror; the iframe then defines the URL via
   /// obfuscated JS string-concatenation that we evaluate ourselves.
+  @override
   Future<String> resolveAudioUrl(String bookId, String cid) async {
     final episodeUrl = '$_base/tingshu/$bookId/$cid.html';
     final epHtml = await _client.getHtml(episodeUrl);

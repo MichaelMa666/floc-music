@@ -6,8 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/storage/database.dart';
 import '../player/media_session_source.dart';
-import 'ting39/ting39_models.dart';
-import 'ting39/ting39_source.dart';
+import 'audiobook_models.dart';
+import 'audiobook_source.dart';
 
 /// Immutable snapshot of what the audiobook player is doing right now. Null
 /// (from the player) means nothing is loaded.
@@ -70,12 +70,12 @@ class AudioBookNowPlaying {
 /// hands the session back when this player stops.
 class AudioBookPlayer implements MediaSessionSource {
   AudioBookPlayer({
-    required Ting39Source source,
+    required AudiobookSources sources,
     required AudioBookmarkDao dao,
     required SharedPreferences prefs,
     Future<void> Function()? onActivate,
     void Function()? onDeactivate,
-  })  : _source = source,
+  })  : _sources = sources,
         _dao = dao,
         _prefs = prefs,
         _onActivate = onActivate,
@@ -85,7 +85,11 @@ class AudioBookPlayer implements MediaSessionSource {
     _wire();
   }
 
-  final Ting39Source _source;
+  final AudiobookSources _sources;
+
+  /// The source backing the current book. Only valid once [_book] is set (all
+  /// call sites below run after a book is loaded).
+  AudiobookSource get _src => _sources.forBook(_book!);
   final AudioBookmarkDao _dao;
   final SharedPreferences _prefs;
   final Future<void> Function()? _onActivate;
@@ -192,9 +196,22 @@ class AudioBookPlayer implements MediaSessionSource {
   // Guards a stale resolve (user skipped again mid-resolve) from setting the
   // wrong source.
   int _resolveToken = 0;
+  // How often steady playback checkpoints resume progress to the DB. Deliberately
+  // coarse — key transitions persist immediately regardless (see [_wire]).
+  static const _persistEvery = Duration(seconds: 30);
   DateTime? _lastSaved;
-  // Throttles automatic reload-on-error so a permanently-dead stream can't spin.
+  // Auto reload-on-error is both debounced AND capped. ting39 hands back a
+  // time-limited signed CDN URL (kuwo mirror); once it expires mid-play the
+  // stream errors, and without a cap we'd re-resolve (two HTTP hops + up to 4
+  // retries) every few seconds *forever* in the background — the main
+  // background battery drain. After [_maxAutoReloads] failures inside the same
+  // trouble window we stop and wait for a manual 刷新. Any user action
+  // (刷新 / 切集 / play) resets the budget via [_resetAutoReload].
+  static const _autoReloadDebounce = Duration(seconds: 8);
+  static const _autoReloadHealthyGap = Duration(seconds: 60);
+  static const _maxAutoReloads = 3;
   DateTime? _lastAutoReload;
+  int _autoReloadCount = 0;
 
   void _wire() {
     _player.positionStream.listen((pos) {
@@ -213,8 +230,11 @@ class AudioBookPlayer implements MediaSessionSource {
       }
       if (!_player.playing) return;
       final stamp = DateTime.now();
-      if (_lastSaved != null &&
-          stamp.difference(_lastSaved!) < const Duration(seconds: 5)) {
+      // Coarse periodic checkpoint only — pause / 切集 / 片尾 / stop each persist
+      // immediately, so a 30s cadence loses at most a few seconds of resume
+      // accuracy while cutting background SQLite write-wakeups ~6× (the old 5s
+      // cadence woke the CPU + disk 12×/min for the whole listening session).
+      if (_lastSaved != null && stamp.difference(_lastSaved!) < _persistEvery) {
         return;
       }
       _lastSaved = stamp;
@@ -248,8 +268,9 @@ class AudioBookPlayer implements MediaSessionSource {
     required int total,
     Duration startAt = Duration.zero,
   }) async {
+    _resetAutoReload();
     // Fresh book → reset the loaded episode window.
-    if (_book?.id != book.id) {
+    if (_book?.key != book.key) {
       _known.clear();
     }
     _book = book;
@@ -285,6 +306,7 @@ class AudioBookPlayer implements MediaSessionSource {
 
   Future<void> goto(int index) async {
     if (_book == null || index < 0 || (_total > 0 && index >= _total)) return;
+    _resetAutoReload();
     var ep = _known[index];
     if (ep == null) {
       // Need its cid → load the page that contains it. Show a spinner while
@@ -295,7 +317,7 @@ class AudioBookPlayer implements MediaSessionSource {
       // Bounded — a stuck directory fetch must not hang episode switching; if
       // it times out we fall through to the "找不到该集" error below.
       try {
-        await _loadPage(Ting39Source.pageForIndex(index))
+        await _loadPage(_src.pageForIndex(index))
             .timeout(const Duration(seconds: 30));
       } catch (_) {}
       ep = _known[index];
@@ -353,9 +375,16 @@ class AudioBookPlayer implements MediaSessionSource {
   Future<void> stopSource() => stop();
 
   /// Re-resolve and reload the current episode from where it was playing.
-  /// Surfaced as a 刷新 button and triggered automatically on a playback error
-  /// — both recover from a dead stream or an expired signed URL.
+  /// Surfaced as the 刷新 button — a deliberate user action, so it clears the
+  /// auto-reload budget and gives the episode a fresh set of retries. The
+  /// automatic on-error path uses [_reloadCurrent] directly (no reset) so a
+  /// dead stream can't refill its own budget and spin forever.
   Future<void> reload() async {
+    _resetAutoReload();
+    await _reloadCurrent();
+  }
+
+  Future<void> _reloadCurrent() async {
     final book = _book;
     final ep = _current;
     if (book == null || ep == null) return;
@@ -365,6 +394,11 @@ class AudioBookPlayer implements MediaSessionSource {
       return;
     }
     await _playAt(_index, ep.cid, title: ep.title, startAt: resumeAt);
+  }
+
+  void _resetAutoReload() {
+    _autoReloadCount = 0;
+    _lastAutoReload = null;
   }
 
   Future<void> stop() async {
@@ -378,13 +412,14 @@ class AudioBookPlayer implements MediaSessionSource {
 
   /// Append the next directory page to the loaded window (选集 "加载更多").
   Future<void> loadMoreEpisodes() async {
+    if (_book == null) return;
     if (_known.isEmpty) {
-      await _loadPage(Ting39Source.pageForIndex(_index));
+      await _loadPage(_src.pageForIndex(_index));
       return;
     }
     final maxIdx = _known.keys.reduce((a, b) => a > b ? a : b);
     if (maxIdx >= _total - 1) return;
-    await _loadPage(Ting39Source.pageForIndex(maxIdx + 1));
+    await _loadPage(_src.pageForIndex(maxIdx + 1));
   }
 
   // ---- media session bridge -------------------------------------------------
@@ -400,7 +435,7 @@ class AudioBookPlayer implements MediaSessionSource {
       _nowController.stream.map((n) => n == null ? null : _mediaItemFor(n));
 
   MediaItem _mediaItemFor(AudioBookNowPlaying now) => MediaItem(
-        id: '${now.book.id}#${now.index}',
+        id: '${now.book.key}#${now.index}',
         title: now.episode.title,
         artist: (now.book.author != null && now.book.author!.isNotEmpty)
             ? now.book.author
@@ -445,7 +480,7 @@ class AudioBookPlayer implements MediaSessionSource {
         _setStatus('解析音频 ($attempt/$maxAttempts)…');
         // The player.html hop is slow (~10s) and the guard can retry; give it
         // headroom but never wait forever — a stuck await is an endless spinner.
-        final url = await _source
+        final url = await _src
             .resolveAudioUrl(book.id, cid)
             .timeout(const Duration(seconds: 25));
         if (token != _resolveToken) return;
@@ -490,28 +525,29 @@ class AudioBookPlayer implements MediaSessionSource {
   /// Background-load the page holding [index] (for titles + neighbours) and,
   /// when near a page boundary, the next page so prev/next/选集 has context.
   void _prefetchWindow(int index) {
-    final page = Ting39Source.pageForIndex(index);
+    if (_book == null) return;
+    final page = _src.pageForIndex(index);
     _loadPage(page);
     final nextIdx = index + 1;
     if (_total > 0 &&
         nextIdx < _total &&
         !_known.containsKey(nextIdx) &&
-        Ting39Source.pageForIndex(nextIdx) != page) {
+        _src.pageForIndex(nextIdx) != page) {
       _loadPage(page + 1);
     }
   }
 
   Future<void> _loadPage(int page) async {
-    if (page < 1) return;
+    if (page < 1 || _book == null) return;
     if (_pagesLoading.contains(page)) return;
-    final firstIdx = (page - 1) * Ting39Source.episodesPerPage;
+    final firstIdx = (page - 1) * _src.episodesPerPage;
     if (_known.containsKey(firstIdx)) return; // already have this page
     _pagesLoading.add(page);
     try {
       await _ensureDirPath();
       final book = _book;
       if (book == null) return;
-      final eps = await _source.episodePage(book, page);
+      final eps = await _src.episodePage(book, page);
       for (final e in eps) {
         _known[e.index] = e;
       }
@@ -528,12 +564,14 @@ class AudioBookPlayer implements MediaSessionSource {
 
   /// ting39's chapter-directory token rotates and is never persisted, so a
   /// resumed (saved) book starts with a null [AudioBook.dirPath]. Refetch the
-  /// book page once to get a fresh one.
+  /// book page once to get a fresh one. Sources that don't use a dir token
+  /// (ting55) skip this entirely.
   Future<void> _ensureDirPath() async {
     final book = _book;
     if (book == null) return;
+    if (!_src.needsDirToken) return;
     if (book.dirPath != null && book.dirPath!.isNotEmpty) return;
-    final detail = await _source.bookDetail(book.id);
+    final detail = await _src.bookDetail(book.id);
     _book = book.copyWith(
       dirPath: detail.dirPath,
       totalEpisodes: book.totalEpisodes ?? detail.totalEpisodes,
@@ -568,14 +606,26 @@ class AudioBookPlayer implements MediaSessionSource {
   void _onPlaybackError(Object e) {
     if (_book == null || _current == null) return;
     final now = DateTime.now();
-    if (_lastAutoReload != null &&
-        now.difference(_lastAutoReload!) < const Duration(seconds: 8)) {
-      _emit(resolving: false, error: _friendly(e));
+    final last = _lastAutoReload;
+    if (last != null) {
+      final since = now.difference(last);
+      // Still inside the debounce window → a burst of errors from the same
+      // failure; ignore so we don't stack reloads.
+      if (since < _autoReloadDebounce) return;
+      // Played fine for a good while before failing again → treat as a fresh
+      // problem and restore the full retry budget.
+      if (since > _autoReloadHealthyGap) _autoReloadCount = 0;
+    }
+    if (_autoReloadCount >= _maxAutoReloads) {
+      // Give up auto-retrying — a dead stream must not keep re-resolving in the
+      // background. The user can tap 刷新 to try again (which resets the budget).
+      _emit(resolving: false, error: '${_friendly(e)}（多次重试失败，请手动刷新）');
       return;
     }
+    _autoReloadCount++;
     _lastAutoReload = now;
     _emit(resolving: true);
-    reload();
+    _reloadCurrent();
   }
 
   Future<void> _persist(Duration position) async {
@@ -584,7 +634,7 @@ class AudioBookPlayer implements MediaSessionSource {
     if (book == null || ep == null) return;
     try {
       await _dao.updateProgress(
-        book.id,
+        book.key,
         episodeIndex: _index,
         episodeCid: ep.cid,
         episodeTitle: ep.title,
@@ -631,12 +681,8 @@ class AudioBookPlayer implements MediaSessionSource {
     _nowController.add(null);
   }
 
-  String _friendly(Object e) {
-    final s = e.toString();
-    return s.startsWith('Ting39Exception: ')
-        ? s.substring('Ting39Exception: '.length)
-        : '播放失败';
-  }
+  String _friendly(Object e) =>
+      e is AudiobookException ? e.message : '播放失败';
 
   Future<void> dispose() async {
     _sleepTicker?.cancel();

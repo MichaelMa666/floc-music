@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 
+import '../audiobook_source.dart';
+
 /// Low-level HTTP client for ting39.com.
 ///
 /// ting39 sits behind a "ptcms_guard" anti-bot wall: every fresh request is
@@ -126,10 +128,6 @@ class Ting39Client {
   }
 }
 
-class Ting39Exception implements Exception {
-  final String message;
-  final int? statusCode;
-  const Ting39Exception(this.message, {this.statusCode});
-  @override
-  String toString() => 'Ting39Exception: $message';
+class Ting39Exception extends AudiobookException {
+  const Ting39Exception(super.message, {super.statusCode});
 }

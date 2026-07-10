@@ -8,7 +8,8 @@ import '../../core/ui/ios_action_sheet.dart';
 import 'audio_book_detail_page.dart';
 import 'audio_player_page.dart';
 import 'audio_providers.dart';
-import 'ting39/ting39_models.dart';
+import 'audiobook_models.dart';
+import 'audiobook_source.dart';
 
 /// 有声 tab home. Mirrors the music home: an inline search box at the top
 /// (no separate search page) that swaps the body between the 收藏 shelf and
@@ -83,7 +84,7 @@ class _AudioHomeState extends ConsumerState<AudioHome> {
     );
     if (!mounted) return;
     if (action == 'remove') {
-      await ref.read(audioBookmarkDaoProvider).remove(entry.book.id);
+      await ref.read(audioBookmarkDaoProvider).remove(entry.book.key);
       if (!mounted) return;
       FlocToast.show(context, message: '已取消收藏');
     }
@@ -326,7 +327,7 @@ class _SearchResults extends ConsumerWidget {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            '搜索失败：${e.toString().replaceFirst('Ting39Exception: ', '')}',
+            '搜索失败：${e is AudiobookException ? e.message : e}',
             textAlign: TextAlign.center,
             style: const TextStyle(color: kDanger),
           ),
@@ -369,15 +370,23 @@ class _ResultRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    book.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: kTextPrimary,
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          book.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: kTextPrimary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      _SourceTag(label: book.sourceLabel),
+                    ],
                   ),
                   if (book.author != null) ...[
                     const SizedBox(height: 4),
@@ -406,6 +415,32 @@ class _ResultRow extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Tiny pill marking which site a search hit came from — the two sources often
+/// carry the same title, so this keeps them distinguishable at a glance.
+class _SourceTag extends StatelessWidget {
+  final String label;
+  const _SourceTag({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: kChipBg,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: kTextSecondary,
         ),
       ),
     );

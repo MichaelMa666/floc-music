@@ -5,7 +5,8 @@ import '../../core/theme/tokens.dart';
 import '../../core/toast/floc_toast.dart';
 import 'audio_player_page.dart';
 import 'audio_providers.dart';
-import 'ting39/ting39_models.dart';
+import 'audiobook_models.dart';
+import 'audiobook_source.dart';
 
 /// Audiobook detail: cover + intro + a lazily-paged episode list (50 at a
 /// time, more on scroll — a 1000+ episode book never blocks). 收藏 saves the
@@ -30,6 +31,10 @@ class _AudioBookDetailPageState extends ConsumerState<AudioBookDetailPage> {
   int get _total => _book.totalEpisodes ?? 0;
   bool get _hasMore => _total == 0 || _episodes.length < _total;
 
+  /// The source backing this book (ting39 / ting55).
+  AudiobookSource get _src =>
+      ref.read(audiobookSourcesProvider).forBook(_book);
+
   @override
   void initState() {
     super.initState();
@@ -39,9 +44,9 @@ class _AudioBookDetailPageState extends ConsumerState<AudioBookDetailPage> {
 
   Future<void> _bootstrap() async {
     try {
-      // Always refetch detail: we need a fresh chapter-directory token and the
-      // total count, neither of which is persisted.
-      final detail = await ref.read(ting39SourceProvider).bookDetail(_book.id);
+      // Always refetch detail: we need the total count (and, for ting39, a
+      // fresh chapter-directory token), neither of which is persisted.
+      final detail = await _src.bookDetail(_book.id);
       if (!mounted) return;
       setState(() {
         _book = _merge(detail, widget.initialBook);
@@ -52,19 +57,19 @@ class _AudioBookDetailPageState extends ConsumerState<AudioBookDetailPage> {
       if (!mounted) return;
       setState(() {
         _detailReady = true;
-        _error = e.toString().replaceFirst('Ting39Exception: ', '');
+        _error = _msg(e);
       });
     }
   }
 
   Future<void> _loadMore() async {
     if (_loadingPage || !_hasMore || !_detailReady) return;
-    if (_book.dirPath == null) return;
+    // ting39 can't page its chapter list without a fresh dir token; ting55
+    // lists everything inline and needs no token.
+    if (_src.needsDirToken && _book.dirPath == null) return;
     setState(() => _loadingPage = true);
     try {
-      final eps = await ref
-          .read(ting39SourceProvider)
-          .episodePage(_book, _nextPage);
+      final eps = await _src.episodePage(_book, _nextPage);
       if (!mounted) return;
       setState(() {
         _episodes.addAll(eps);
@@ -75,10 +80,12 @@ class _AudioBookDetailPageState extends ConsumerState<AudioBookDetailPage> {
       if (!mounted) return;
       setState(() {
         _loadingPage = false;
-        _error ??= e.toString().replaceFirst('Ting39Exception: ', '');
+        _error ??= _msg(e);
       });
     }
   }
+
+  String _msg(Object e) => e is AudiobookException ? e.message : '加载失败';
 
   AudioBook _merge(AudioBook detail, AudioBook fallback) => detail.copyWith(
     cover: detail.cover ?? fallback.cover,
@@ -88,10 +95,10 @@ class _AudioBookDetailPageState extends ConsumerState<AudioBookDetailPage> {
 
   Future<void> _toggleSave() async {
     final dao = ref.read(audioBookmarkDaoProvider);
-    final saved = await dao.findByBookId(_book.id);
+    final saved = await dao.findByBookId(_book.key);
     if (!mounted) return;
     if (saved != null) {
-      await dao.remove(_book.id);
+      await dao.remove(_book.key);
       if (!mounted) return;
       FlocToast.show(context, message: '已取消收藏');
     } else {
@@ -116,7 +123,7 @@ class _AudioBookDetailPageState extends ConsumerState<AudioBookDetailPage> {
   @override
   Widget build(BuildContext context) {
     final saved =
-        ref.watch(isAudioBookSavedProvider(_book.id)).valueOrNull ?? false;
+        ref.watch(isAudioBookSavedProvider(_book.key)).valueOrNull ?? false;
     return Scaffold(
       backgroundColor: kBg,
       appBar: AppBar(

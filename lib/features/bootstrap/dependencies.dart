@@ -21,8 +21,11 @@ import '../../music_sdk/sources/wy/wy_source.dart';
 import '../../music_sdk/types.dart';
 import '../audio/audio_book_player.dart';
 import '../audio/audio_providers.dart';
+import '../audio/audiobook_source.dart';
 import '../audio/ting39/ting39_client.dart';
 import '../audio/ting39/ting39_source.dart';
+import '../audio/ting55/ting55_client.dart';
+import '../audio/ting55/ting55_source.dart';
 import '../download/cache_manager.dart';
 import '../download/download_scheduler.dart';
 import '../download/local_first_resolver.dart';
@@ -43,6 +46,8 @@ class AppDependencies {
   final DownloadScheduler downloader;
   final CacheManager cache;
   final Ting39Source ting39Source;
+  final Ting55Source ting55Source;
+  final AudiobookSources audiobookSources;
   final AudioBookPlayer audioBookPlayer;
 
   AppDependencies({
@@ -55,6 +60,8 @@ class AppDependencies {
     required this.downloader,
     required this.cache,
     required this.ting39Source,
+    required this.ting55Source,
+    required this.audiobookSources,
     required this.audioBookPlayer,
   });
 
@@ -116,9 +123,12 @@ class AppDependencies {
     // wakelock in the background. On activation it pauses the music player and
     // asks the handler to mirror it; the music handler symmetrically takes the
     // session back (and pauses the audiobook) when it starts playing.
+    // Order here is the search interleave order (ting39 first, then ting55).
     final ting39Source = Ting39Source(Ting39Client(dio: dio));
+    final ting55Source = Ting55Source(Ting55Client(dio: dio));
+    final audiobookSources = AudiobookSources([ting39Source, ting55Source]);
     final audioBookPlayer = AudioBookPlayer(
-      source: ting39Source,
+      sources: audiobookSources,
       dao: db.audioBookmarkDao,
       prefs: prefs,
       onActivate: () async {
@@ -143,6 +153,8 @@ class AppDependencies {
       downloader: downloader,
       cache: cache,
       ting39Source: ting39Source,
+      ting55Source: ting55Source,
+      audiobookSources: audiobookSources,
       audioBookPlayer: audioBookPlayer,
     );
   }
@@ -159,6 +171,8 @@ class AppDependencies {
     downloadSchedulerProvider.overrideWithValue(downloader),
     cacheManagerProvider.overrideWithValue(cache),
     ting39SourceProvider.overrideWithValue(ting39Source),
+    ting55SourceProvider.overrideWithValue(ting55Source),
+    audiobookSourcesProvider.overrideWithValue(audiobookSources),
     audioBookPlayerProvider.overrideWithValue(audioBookPlayer),
     audioBookmarkDaoProvider.overrideWithValue(db.audioBookmarkDao),
   ];

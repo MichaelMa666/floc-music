@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
-import '../../features/audio/ting39/ting39_models.dart';
+import '../../features/audio/audiobook_models.dart';
 import '../../music_sdk/internal/serialization.dart';
 import '../../music_sdk/types.dart';
 
@@ -132,7 +132,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -153,6 +153,17 @@ class AppDatabase extends _$AppDatabase {
       // v3 → v4: add audiobook bookmarks (有声收藏 + 续播进度).
       if (from < 4) {
         await m.createTable(audioBookmark);
+      }
+      // v4 → v5: multi-source audiobooks. book_id becomes source-qualified
+      // ('{source}_{id}') so ting39/#30 and ting55/#30 can't collide. Every
+      // pre-v5 bookmark is a ting39 book, so prefix the raw ids in place. The
+      // stored bookJson defaults source→'ting39' when decoded, so no JSON
+      // rewrite is needed.
+      if (from < 5) {
+        await customStatement(
+          "UPDATE audio_bookmark SET book_id = 'ting39_' || book_id "
+          "WHERE book_id NOT LIKE 'ting39\\_%' ESCAPE '\\'",
+        );
       }
     },
     beforeOpen: (details) async {
@@ -654,7 +665,7 @@ class AudioBookmarkDao extends DatabaseAccessor<AppDatabase>
     final bookJson = jsonEncode(book.toJson());
     await into(audioBookmark).insert(
       AudioBookmarkCompanion.insert(
-        bookId: book.id,
+        bookId: book.key,
         bookJson: bookJson,
         totalEpisodes: Value(book.totalEpisodes ?? 0),
         savedAt: ts,
