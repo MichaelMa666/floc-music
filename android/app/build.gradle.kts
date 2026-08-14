@@ -7,7 +7,9 @@ plugins {
 
 android {
     namespace = "com.floc.floc_music"
-    compileSdk = flutter.compileSdkVersion
+    // mobile_scanner (扫一扫) requires compileSdk 36; SDKs are backward
+    // compatible so this is safe for the other plugins pinned to 35.
+    compileSdk = 36
     // audio_service / just_audio / sqlite3_flutter_libs etc. all require
     // NDK 27+. Pin explicitly so Gradle doesn't pick the older default.
     ndkVersion = "27.0.12077973"
@@ -30,6 +32,27 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // Flutter's --target-platform only strips its OWN engine .so for the
+        // chosen ABI; third-party plugin native libs (sqlite3, …) still ship
+        // every ABI and bloat the APK. Mirror the requested ABIs onto
+        // abiFilters so plugin libs are stripped too. Absent property
+        // (universal build) → no filter.
+        val targetPlatform = project.findProperty("target-platform") as String?
+        if (targetPlatform != null) {
+            val abis = targetPlatform.split(",").mapNotNull {
+                when (it.trim()) {
+                    "android-arm64" -> "arm64-v8a"
+                    "android-arm" -> "armeabi-v7a"
+                    "android-x64" -> "x86_64"
+                    "android-x86" -> "x86"
+                    else -> null
+                }
+            }
+            if (abis.isNotEmpty()) {
+                ndk { abiFilters.addAll(abis) }
+            }
+        }
     }
 
     buildTypes {

@@ -12,6 +12,7 @@ import '../library/library_providers.dart';
 import '../library/playlist_detail_page.dart';
 import '../player/playback_queue.dart';
 import '../player/providers.dart';
+import '../share/share_song_sheet.dart';
 import '../shared/song_row.dart';
 import 'search_providers.dart';
 
@@ -400,6 +401,11 @@ class _RecentRow extends ConsumerWidget {
           value: 'add',
         ),
         IOSActionSheetItem(
+          icon: Icons.qr_code_2,
+          label: '分享',
+          value: 'share',
+        ),
+        IOSActionSheetItem(
           icon: Icons.delete_outline,
           label: '从最近播放移除',
           value: 'remove',
@@ -410,6 +416,8 @@ class _RecentRow extends ConsumerWidget {
     if (!context.mounted) return;
     if (action == 'add') {
       await showAddToPlaylistSheet(context, info);
+    } else if (action == 'share') {
+      await showShareSongSheet(context, info);
     } else if (action == 'remove') {
       await ref.read(recentPlayedDaoProvider).remove(info.id);
       if (!context.mounted) return;
@@ -967,6 +975,11 @@ Future<void> _searchResultMenu(
         label: '下载',
         value: 'download',
       ),
+      IOSActionSheetItem(
+        icon: Icons.qr_code_2,
+        label: '分享',
+        value: 'share',
+      ),
     ],
   );
   if (!context.mounted) return;
@@ -976,5 +989,7 @@ Future<void> _searchResultMenu(
     await ref.read(downloadSchedulerProvider).enqueue(info, Quality.q320k);
     if (!context.mounted) return;
     FlocToast.show(context, message: '已加入下载队列');
+  } else if (action == 'share') {
+    await showShareSongSheet(context, info);
   }
 }

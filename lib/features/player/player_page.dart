@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/storage/database.dart';
@@ -10,6 +11,7 @@ import '../bootstrap/dependencies.dart';
 import '../download/download_indicator.dart';
 import '../library/add_to_playlist_sheet.dart';
 import '../library/library_providers.dart';
+import '../share/share_codec.dart';
 import '../shared/song_pic_provider.dart';
 import 'audio_handler.dart';
 import 'lyric_view.dart';
@@ -69,7 +71,10 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
           child: SafeArea(
             child: Column(
               children: [
-                _Header(onCollapse: () => Navigator.of(context).maybePop()),
+                _Header(
+                  onCollapse: () => Navigator.of(context).maybePop(),
+                  song: queue.current,
+                ),
                 Expanded(
                   child: GestureDetector(
                     onTap: () => setState(() => _showLyric = !_showLyric),
@@ -111,7 +116,15 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
 
 class _Header extends StatelessWidget {
   final VoidCallback onCollapse;
-  const _Header({required this.onCollapse});
+  final MusicInfo song;
+  const _Header({required this.onCollapse, required this.song});
+
+  /// Copies the share 口令 straight to the clipboard — no sheet, just a toast.
+  Future<void> _shareSong(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: encodeSongToken(song)));
+    if (!context.mounted) return;
+    FlocToast.show(context, message: '口令已复制，去粘贴给好友吧');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -148,6 +161,14 @@ class _Header extends StatelessWidget {
                 ),
               ),
               const Spacer(),
+              GestureDetector(
+                onTap: () => _shareSong(context),
+                behavior: HitTestBehavior.opaque,
+                child: const Padding(
+                  padding: EdgeInsets.all(4),
+                  child: Icon(Icons.ios_share, size: 23, color: textDim),
+                ),
+              ),
             ],
           ),
         ),

@@ -79,7 +79,7 @@ class AppDependencies {
     final prefs = await SharedPreferences.getInstance();
     final modePrefs = PlaybackModePreferences(prefs);
 
-    final urlProvider = LxmusicApiProvider(dio: dio);
+    final urlProvider = KuwoSearchUrlProvider(dio: dio);
     final sdk = MusicSdk(sources: sources, urlProvider: urlProvider);
 
     final db = await _openDatabase();

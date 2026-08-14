@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../core/constants.dart';
+import 'matching/normalize.dart';
 import 'types.dart';
 
 /// Resolves the playable URL for a [MusicInfo].
@@ -13,6 +14,88 @@ abstract class MusicUrlProvider {
     Quality quality, {
     CancelToken? cancel,
   });
+}
+
+/// Resolves any source's song through Kuwo by title + artist.
+///
+/// This endpoint is one of the fallbacks used by the QDY aggregate LX source.
+/// Unlike the old Huibq proxy it does not need the original platform's song
+/// id, so songs found on kg/tx/wy/mg can still play when Kuwo has a matching
+/// recording.
+class KuwoSearchUrlProvider implements MusicUrlProvider {
+  final Dio dio;
+  final String endpoint;
+
+  const KuwoSearchUrlProvider({
+    required this.dio,
+    this.endpoint = kKuwoResolverApi,
+  });
+
+  @override
+  Future<MusicUrlInfo> getUrl(
+    MusicInfo info,
+    Quality quality, {
+    CancelToken? cancel,
+  }) async {
+    final br = switch (quality) {
+      Quality.q128k => 7,
+      Quality.q320k => 5,
+      _ => throw UnsupportedQualityException(quality),
+    };
+
+    try {
+      final response = await dio.get<dynamic>(
+        endpoint,
+        queryParameters: {
+          'msg': '${info.name}${info.singer}',
+          'n': 1,
+          'br': br,
+        },
+        options: Options(headers: const {'Accept': 'application/json'}),
+        cancelToken: cancel,
+      );
+      final body = response.data;
+      final data = body is Map ? body['data'] : null;
+      if (data is! Map) {
+        throw const UrlNotFoundException('Kuwo resolver returned no song');
+      }
+
+      final resolvedName = data['song']?.toString() ?? '';
+      final resolvedSinger = data['singer']?.toString() ?? '';
+      if (!_matches(info.name, resolvedName) ||
+          !_matchesSinger(info.singer, resolvedSinger)) {
+        throw const UrlNotFoundException('Kuwo resolver result mismatch');
+      }
+
+      final url = data['url']?.toString();
+      if (url == null || !url.startsWith(RegExp(r'https?://'))) {
+        throw const UrlNotFoundException('Kuwo resolver returned no URL');
+      }
+      return MusicUrlInfo(id: info.id, url: url, quality: quality);
+    } on MusicUrlException {
+      rethrow;
+    } on DioException catch (error) {
+      if (CancelToken.isCancel(error)) rethrow;
+      throw NetworkUrlException(
+        error.message ?? error.toString(),
+        cause: error,
+      );
+    } catch (error) {
+      throw NetworkUrlException(error.toString(), cause: error);
+    }
+  }
+
+  bool _matches(String expected, String actual) {
+    final a = filterStr(expected);
+    final b = filterStr(actual);
+    return a.isNotEmpty && b.isNotEmpty && (a.contains(b) || b.contains(a));
+  }
+
+  bool _matchesSinger(String expected, String actual) {
+    final a = filterStr(sortSingers(expected));
+    final b = filterStr(sortSingers(actual));
+    return a.isEmpty || b.isEmpty || a.contains(b) || b.contains(a);
+  }
 }
 
 /// Default provider: the lxmusicapi-compatible proxy.
@@ -53,17 +136,13 @@ class LxmusicApiProvider implements MusicUrlProvider {
     final trimmedBase = baseUrl.endsWith('/')
         ? baseUrl.substring(0, baseUrl.length - 1)
         : baseUrl;
-    final url =
-        '$trimmedBase/url/${info.source.code}/$songId/${quality.code}';
+    final url = '$trimmedBase/url/${info.source.code}/$songId/${quality.code}';
 
     try {
       final resp = await dio.getUri<Map<String, dynamic>>(
         Uri.parse(url),
         options: Options(
-          headers: {
-            'X-Request-Key': requestKey,
-            'User-Agent': kAppUserAgent,
-          },
+          headers: {'X-Request-Key': requestKey, 'User-Agent': kAppUserAgent},
         ),
         cancelToken: cancel,
       );

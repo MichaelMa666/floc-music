@@ -8,6 +8,7 @@ import '../../music_sdk/types.dart';
 import '../bootstrap/dependencies.dart';
 import '../player/playback_queue.dart';
 import '../player/providers.dart';
+import '../share/share_song_sheet.dart';
 import '../shared/song_row.dart';
 import 'library_providers.dart';
 
@@ -69,6 +70,11 @@ class PlaylistDetailPage extends ConsumerWidget {
       header: SongActionSheetHeader(song: info),
       actions: [
         const IOSActionSheetItem(
+          icon: Icons.qr_code_2,
+          label: '分享',
+          value: 'share',
+        ),
+        const IOSActionSheetItem(
           icon: Icons.playlist_remove,
           label: '移除收藏夹',
           value: 'remove',
@@ -84,7 +90,9 @@ class PlaylistDetailPage extends ConsumerWidget {
       ],
     );
     if (!context.mounted) return;
-    if (action == 'remove') {
+    if (action == 'share') {
+      await showShareSongSheet(context, info);
+    } else if (action == 'remove') {
       await ref.read(playlistDaoProvider).removeSong(playlistId, info.id);
       if (!context.mounted) return;
       FlocToast.show(context, message: '已从收藏夹移除');

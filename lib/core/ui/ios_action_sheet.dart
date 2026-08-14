@@ -80,10 +80,7 @@ class _IOSActionSheet<T> extends StatelessWidget {
                     for (var i = 0; i < actions.length; i++) ...[
                       _ActionRow(item: actions[i]),
                       if (i < actions.length - 1)
-                        const Divider(
-                          height: 0.5,
-                          color: kHair,
-                        ),
+                        const Divider(height: 0.5, color: kHair),
                     ],
                   ],
                 ),
@@ -149,46 +146,67 @@ class _ActionRow<T> extends StatelessWidget {
 }
 
 /// Song-preview header for action sheets. 40×40 thumbnail + title + singer.
+///
+/// Pass [caption] to prefix a small context line above the song (e.g.
+/// "🎵 来自好友的分享" when a shared 口令 is recognized).
 class SongActionSheetHeader extends StatelessWidget {
   final MusicInfo song;
-  const SongActionSheetHeader({required this.song, super.key});
+  final String? caption;
+  const SongActionSheetHeader({required this.song, this.caption, super.key});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _Thumb(url: song.meta.picUrl),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  song.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                    color: kTextPrimary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${song.singer} · ${song.source.displayName}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: kTextSecondary,
-                  ),
-                ),
-              ],
+          if (caption != null) ...[
+            Text(
+              caption!,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: kAccent,
+              ),
             ),
+            const SizedBox(height: 10),
+          ],
+          Row(
+            children: [
+              _Thumb(url: song.meta.picUrl),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      song.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                        color: kTextPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${song.singer} · ${song.source.displayName}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: kTextSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -276,10 +294,7 @@ class ActionSheetHeader extends StatelessWidget {
                     subtitle!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: kTextSecondary,
-                    ),
+                    style: const TextStyle(fontSize: 12, color: kTextSecondary),
                   ),
                 ],
               ],

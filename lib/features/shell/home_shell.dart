@@ -8,12 +8,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/storage/database.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/toast/floc_toast.dart';
+import '../../core/ui/ios_action_sheet.dart';
+import '../../music_sdk/types.dart';
 import '../bootstrap/dependencies.dart';
 import '../audio/audio_home.dart';
+import '../library/add_to_playlist_sheet.dart';
 import '../player/mini_player.dart';
 import '../player/player_page.dart';
+import '../player/providers.dart';
 import '../search/search_page.dart';
 import '../settings/settings_page.dart';
+import '../share/share_codec.dart';
 
 /// Search-as-home shell. Search and library are folded into a single page —
 /// the gear button on the search header opens settings, while the idle search
@@ -29,11 +34,20 @@ class HomeShell extends ConsumerStatefulWidget {
   ConsumerState<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends ConsumerState<HomeShell> {
+class _HomeShellState extends ConsumerState<HomeShell>
+    with WidgetsBindingObserver {
   StreamSubscription<List<DownloadEntry>>? _downloadsSub;
+  StreamSubscription<String>? _playbackErrorSub;
   Set<String> _seenDone = const {};
   Set<String> _seenFailed = const {};
   bool _primed = false;
+
+  /// Clipboard text already handled (or dismissed) this session, so the same
+  /// 口令 isn't re-prompted every time the app returns to the foreground.
+  String? _lastClipboardSeen;
+
+  /// Guards against overlapping share prompts (e.g. resume firing twice).
+  bool _handlingShare = false;
 
   /// 0 = 音乐 (search-as-home), 1 = 有声 (TODO placeholder).
   int _tab = 0;
@@ -41,13 +55,83 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // Defer subscription to first frame so ref is usable.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _subscribe());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _subscribe();
+      // Cold start: a 口令 may already be on the clipboard.
+      _checkClipboardForShare();
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Returning to the foreground is the moment a freshly-copied 口令 lands.
+    if (state == AppLifecycleState.resumed) {
+      _checkClipboardForShare();
+    }
   }
 
   void _subscribe() {
     final dao = ref.read(downloadDaoProvider);
     _downloadsSub = dao.watchAll().listen(_onDownloadsChanged);
+    _playbackErrorSub = ref.read(audioHandlerProvider).errorStream.listen((
+      message,
+    ) {
+      if (!mounted) return;
+      FlocToast.show(
+        context,
+        message: message,
+        icon: Icons.error_outline,
+        duration: const Duration(seconds: 4),
+      );
+    });
+  }
+
+  /// On launch / foreground, reads the clipboard and — if it carries a
+  /// floc_music 口令 we haven't acted on yet — offers to play / save the shared
+  /// song. Silent when the clipboard holds nothing recognizable.
+  Future<void> _checkClipboardForShare() async {
+    if (_handlingShare) return;
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text;
+    if (text == null || text.isEmpty || text == _lastClipboardSeen) return;
+    _lastClipboardSeen = text;
+
+    final info = extractSongLink(text);
+    if (info == null) return;
+    await _handleSharedSong(info);
+  }
+
+  Future<void> _handleSharedSong(MusicInfo info) async {
+    if (_handlingShare || !mounted) return;
+    _handlingShare = true;
+    try {
+      final action = await showIOSActionSheet<String>(
+        context: context,
+        header: SongActionSheetHeader(song: info, caption: '🎵 来自好友的分享'),
+        actions: const [
+          IOSActionSheetItem(
+            icon: Icons.play_circle_outline,
+            label: '播放',
+            value: 'play',
+          ),
+          IOSActionSheetItem(
+            icon: Icons.playlist_add,
+            label: '加入收藏夹',
+            value: 'add',
+          ),
+        ],
+      );
+      if (!mounted) return;
+      if (action == 'play') {
+        await ref.read(audioHandlerProvider).enqueueAndPlay(info);
+      } else if (action == 'add') {
+        await showAddToPlaylistSheet(context, info);
+      }
+    } finally {
+      _handlingShare = false;
+    }
   }
 
   void _onDownloadsChanged(List<DownloadEntry> rows) {
@@ -90,7 +174,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _downloadsSub?.cancel();
+    _playbackErrorSub?.cancel();
     super.dispose();
   }
 
@@ -113,9 +199,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   }
 
   void _openSettings() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const SettingsPage()),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const SettingsPage()));
   }
 
   @override

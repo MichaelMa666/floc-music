@@ -24,6 +24,42 @@ MusicInfo _wy({String songId = 'wid'}) => MusicInfo(
 );
 
 void main() {
+  group('KuwoSearchUrlProvider', () {
+    test('resolves by title + singer and maps 320k to br=5', () async {
+      final adapter = FakeHttpAdapter(
+        (_) => {
+          'code': 1,
+          'data': {'song': 'song', 'singer': 'x', 'url': 'http://cdn/song.mp3'},
+        },
+      );
+      final dio = fakeDio((_) => null)..httpClientAdapter = adapter;
+
+      final result = await KuwoSearchUrlProvider(
+        dio: dio,
+      ).getUrl(_wy(), Quality.q320k);
+
+      expect(result.url, 'http://cdn/song.mp3');
+      expect(adapter.requests.single.queryParameters['msg'], 'songx');
+      expect(adapter.requests.single.queryParameters['br'], 5);
+    });
+
+    test('rejects a mismatched search result', () async {
+      final dio = fakeDio(
+        (_) => {
+          'data': {
+            'song': 'different',
+            'singer': 'someone',
+            'url': 'http://cdn/wrong.mp3',
+          },
+        },
+      );
+      await expectLater(
+        KuwoSearchUrlProvider(dio: dio).getUrl(_wy(), Quality.q128k),
+        throwsA(isA<UrlNotFoundException>()),
+      );
+    });
+  });
+
   test('success: returns MusicUrlInfo with returned url', () async {
     final dio = fakeDio((_) => {'code': 0, 'url': 'https://cdn/x.mp3'});
     final provider = LxmusicApiProvider(dio: dio);
@@ -39,50 +75,50 @@ void main() {
     );
     final dio = fakeDio((_) => null);
     dio.httpClientAdapter = adapter;
-    await LxmusicApiProvider(dio: dio).getUrl(_kg(hash: 'HASHXYZ'), Quality.q128k);
+    await LxmusicApiProvider(
+      dio: dio,
+    ).getUrl(_kg(hash: 'HASHXYZ'), Quality.q128k);
     expect(adapter.requests.single.path, contains('/url/kg/HASHXYZ/128k'));
   });
 
   test('non-kg sources use meta.songId', () async {
-    final adapter = FakeHttpAdapter(
-      (_) => {'code': 0, 'url': 'u'},
-    );
+    final adapter = FakeHttpAdapter((_) => {'code': 0, 'url': 'u'});
     final dio = fakeDio((_) => null);
     dio.httpClientAdapter = adapter;
-    await LxmusicApiProvider(dio: dio).getUrl(_wy(songId: 'mid123'), Quality.q128k);
+    await LxmusicApiProvider(
+      dio: dio,
+    ).getUrl(_wy(songId: 'mid123'), Quality.q128k);
     expect(adapter.requests.single.path, contains('/url/wy/mid123/128k'));
   });
 
   test('sends X-Request-Key header from constructor', () async {
-    final adapter = FakeHttpAdapter(
-      (_) => {'code': 0, 'url': 'u'},
-    );
+    final adapter = FakeHttpAdapter((_) => {'code': 0, 'url': 'u'});
     final dio = fakeDio((_) => null);
     dio.httpClientAdapter = adapter;
-    await LxmusicApiProvider(dio: dio, requestKey: 'my-key').getUrl(
-      _wy(),
-      Quality.q128k,
-    );
-    expect(
-      adapter.requests.single.headers['X-Request-Key'],
-      'my-key',
-    );
+    await LxmusicApiProvider(
+      dio: dio,
+      requestKey: 'my-key',
+    ).getUrl(_wy(), Quality.q128k);
+    expect(adapter.requests.single.headers['X-Request-Key'], 'my-key');
   });
 
-  test('body.code mapping: 1=Blocked, 2=NotFound, 5=RateLimited, other=Network', () async {
-    Future<void> check(int code, Matcher exception) async {
-      final dio = fakeDio((_) => {'code': code, 'url': null, 'msg': 'x'});
-      await expectLater(
-        LxmusicApiProvider(dio: dio).getUrl(_wy(), Quality.q128k),
-        throwsA(exception),
-      );
-    }
+  test(
+    'body.code mapping: 1=Blocked, 2=NotFound, 5=RateLimited, other=Network',
+    () async {
+      Future<void> check(int code, Matcher exception) async {
+        final dio = fakeDio((_) => {'code': code, 'url': null, 'msg': 'x'});
+        await expectLater(
+          LxmusicApiProvider(dio: dio).getUrl(_wy(), Quality.q128k),
+          throwsA(exception),
+        );
+      }
 
-    await check(1, isA<BlockedUrlException>());
-    await check(2, isA<UrlNotFoundException>());
-    await check(5, isA<RateLimitedUrlException>());
-    await check(99, isA<NetworkUrlException>());
-  });
+      await check(1, isA<BlockedUrlException>());
+      await check(2, isA<UrlNotFoundException>());
+      await check(5, isA<RateLimitedUrlException>());
+      await check(99, isA<NetworkUrlException>());
+    },
+  );
 
   test('code=0 but url missing → UrlNotFoundException', () async {
     final dio = fakeDio((_) => {'code': 0, 'url': ''});
@@ -92,20 +128,23 @@ void main() {
     );
   });
 
-  test('unsupported quality short-circuits to UnsupportedQualityException', () async {
-    var hit = 0;
-    final adapter = FakeHttpAdapter((_) {
-      hit++;
-      return {'code': 0, 'url': 'u'};
-    });
-    final dio = fakeDio((_) => null);
-    dio.httpClientAdapter = adapter;
-    await expectLater(
-      LxmusicApiProvider(dio: dio).getUrl(_wy(), Quality.flac),
-      throwsA(isA<UnsupportedQualityException>()),
-    );
-    expect(hit, 0);
-  });
+  test(
+    'unsupported quality short-circuits to UnsupportedQualityException',
+    () async {
+      var hit = 0;
+      final adapter = FakeHttpAdapter((_) {
+        hit++;
+        return {'code': 0, 'url': 'u'};
+      });
+      final dio = fakeDio((_) => null);
+      dio.httpClientAdapter = adapter;
+      await expectLater(
+        LxmusicApiProvider(dio: dio).getUrl(_wy(), Quality.flac),
+        throwsA(isA<UnsupportedQualityException>()),
+      );
+      expect(hit, 0);
+    },
+  );
 
   test('custom supportedQualities overrides defaults', () async {
     final dio = fakeDio((_) => {'code': 0, 'url': 'u'});
@@ -118,9 +157,7 @@ void main() {
   });
 
   test('trailing slash in baseUrl is stripped before path join', () async {
-    final adapter = FakeHttpAdapter(
-      (_) => {'code': 0, 'url': 'u'},
-    );
+    final adapter = FakeHttpAdapter((_) => {'code': 0, 'url': 'u'});
     final dio = fakeDio((_) => null);
     dio.httpClientAdapter = adapter;
     await LxmusicApiProvider(

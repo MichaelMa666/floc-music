@@ -27,10 +27,10 @@ class FlocAudioHandler extends BaseAudioHandler with SeekHandler {
     required PlaybackModePreferences modePreferences,
     RecentPlayedDao? recentPlayedDao,
     Quality defaultQuality = Quality.q320k,
-  })  : _resolver = resolver,
-        _modePrefs = modePreferences,
-        _recentDao = recentPlayedDao,
-        _quality = defaultQuality {
+  }) : _resolver = resolver,
+       _modePrefs = modePreferences,
+       _recentDao = recentPlayedDao,
+       _quality = defaultQuality {
     _wireJustAudioToAudioService();
   }
 
@@ -78,9 +78,11 @@ class FlocAudioHandler extends BaseAudioHandler with SeekHandler {
       ..add(ext.playingStream.listen((_) => _broadcastExternalState()))
       ..add(ext.positionStream.listen(_onExternalPosition))
       ..add(ext.durationStream.listen((_) => _broadcastExternalState()))
-      ..add(ext.mediaItemStream.listen((m) {
-        if (_externalActive) mediaItem.add(m);
-      }));
+      ..add(
+        ext.mediaItemStream.listen((m) {
+          if (_externalActive) mediaItem.add(m);
+        }),
+      );
     _broadcastExternalState();
   }
 
@@ -150,10 +152,13 @@ class FlocAudioHandler extends BaseAudioHandler with SeekHandler {
 
   final StreamController<PlaybackQueue?> _queueController =
       StreamController<PlaybackQueue?>.broadcast();
+  final StreamController<String> _errorController =
+      StreamController<String>.broadcast();
 
   /// Broadcast of queue transitions. UI providers listen to this to update
   /// the mini-player + full-screen page.
   Stream<PlaybackQueue?> get queueStream => _queueController.stream;
+  Stream<String> get errorStream => _errorController.stream;
   Stream<Duration> get positionStream => _player.positionStream;
   Stream<Duration?> get durationStream => _player.durationStream;
   Stream<bool> get playingStream => _player.playingStream;
@@ -221,8 +226,30 @@ class FlocAudioHandler extends BaseAudioHandler with SeekHandler {
           errorMessage: '$e',
         ),
       );
+      _errorController.add(_playbackErrorMessage(e));
       await _player.stop();
     }
+  }
+
+  String _playbackErrorMessage(Object error) {
+    if (error is BlockedUrlException) return '播放失败：代理 IP 被限制';
+    if (error is RateLimitedUrlException) return '播放失败：代理请求过于频繁';
+    if (error is UnsupportedQualityException) return '播放失败：代理不支持当前音质';
+    if (error is UrlNotFoundException) {
+      final detail = error.message;
+      if (detail.contains('NetworkUrlException')) {
+        return '播放失败：无法连接播放代理';
+      }
+      if (detail.contains('BlockedUrlException')) {
+        return '播放失败：代理 IP 被限制';
+      }
+      if (detail.contains('RateLimitedUrlException')) {
+        return '播放失败：代理请求过于频繁';
+      }
+      return '播放失败：所有音源均未取得播放地址';
+    }
+    if (error is NetworkUrlException) return '播放失败：无法连接播放代理';
+    return '播放失败：${error.toString()}';
   }
 
   @override
