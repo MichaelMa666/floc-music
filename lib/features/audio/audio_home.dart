@@ -53,7 +53,9 @@ class _AudioHomeState extends ConsumerState<AudioHome> {
 
   void _resume(AudioBookmarkEntry entry) {
     final started = entry.started;
-    ref.read(audioBookPlayerProvider).open(
+    ref
+        .read(audioBookPlayerProvider)
+        .open(
           entry.book,
           index: started ? entry.lastEpisodeIndex : 0,
           cid: started ? entry.lastEpisodeCid : null,
@@ -70,8 +72,7 @@ class _AudioHomeState extends ConsumerState<AudioHome> {
       header: ActionSheetHeader(
         icon: Icons.menu_book,
         title: entry.book.name,
-        subtitle:
-            entry.book.author == null ? '有声书' : '演播：${entry.book.author}',
+        subtitle: entry.book.author == null ? '有声书' : '演播：${entry.book.author}',
       ),
       actions: const [
         IOSActionSheetItem(
@@ -159,8 +160,10 @@ class _SearchField extends StatelessWidget {
               padding: EdgeInsets.only(left: 10, right: 6),
               child: Icon(Icons.search, size: 17, color: kTextSecondary),
             ),
-            prefixIconConstraints:
-                const BoxConstraints(minWidth: 0, minHeight: 0),
+            prefixIconConstraints: const BoxConstraints(
+              minWidth: 0,
+              minHeight: 0,
+            ),
             suffixIcon: showClear
                 ? Padding(
                     padding: const EdgeInsets.only(right: 8),
@@ -178,8 +181,10 @@ class _SearchField extends StatelessWidget {
                     ),
                   )
                 : null,
-            suffixIconConstraints:
-                const BoxConstraints(minWidth: 0, minHeight: 0),
+            suffixIconConstraints: const BoxConstraints(
+              minWidth: 0,
+              minHeight: 0,
+            ),
             filled: true,
             fillColor: kChipBg,
             isDense: true,
@@ -210,14 +215,16 @@ class _SavedShelf extends ConsumerWidget {
       error: (e, _) => Center(child: Text('加载失败：$e')),
       data: (entries) {
         if (entries.isEmpty) return const _Empty();
-        return ListView.builder(
-          padding: const EdgeInsets.only(top: 4, bottom: 12),
-          itemCount: entries.length,
-          itemBuilder: (context, i) => _SavedRow(
-            entry: entries[i],
-            onTap: () => onResume(entries[i]),
-            onLongPress: () => onMenu(entries[i]),
-          ),
+        return ListView(
+          padding: const EdgeInsets.only(top: 8, bottom: 12),
+          children: [
+            for (final entry in entries)
+              _SavedRow(
+                entry: entry,
+                onTap: () => onResume(entry),
+                onLongPress: () => onMenu(entry),
+              ),
+          ],
         );
       },
     );
@@ -235,11 +242,15 @@ class _Empty extends StatelessWidget {
         children: [
           Icon(Icons.headphones, size: 48, color: kTextTertiary),
           SizedBox(height: 14),
-          Text('还没有收藏有声书',
-              style: TextStyle(fontSize: 16, color: kTextSecondary)),
+          Text(
+            '还没有收藏有声书',
+            style: TextStyle(fontSize: 16, color: kTextSecondary),
+          ),
           SizedBox(height: 6),
-          Text('上方搜索，进入详情后收藏',
-              style: TextStyle(fontSize: 13, color: kTextTertiary)),
+          Text(
+            '上方搜索，进入详情后收藏',
+            style: TextStyle(fontSize: 13, color: kTextTertiary),
+          ),
         ],
       ),
     );
@@ -297,8 +308,7 @@ class _SavedRow extends StatelessWidget {
                   const SizedBox(height: 5),
                   Text(
                     _progress,
-                    style:
-                        const TextStyle(fontSize: 12, color: kTextSecondary),
+                    style: const TextStyle(fontSize: 12, color: kTextSecondary),
                   ),
                 ],
               ),
@@ -337,10 +347,8 @@ class _SearchResults extends ConsumerWidget {
         if (books.isEmpty) return const Center(child: Text('没有结果'));
         return ListView.builder(
           itemCount: books.length,
-          itemBuilder: (context, i) => _ResultRow(
-            book: books[i],
-            onTap: () => onOpen(books[i]),
-          ),
+          itemBuilder: (context, i) =>
+              _ResultRow(book: books[i], onTap: () => onOpen(books[i])),
         );
       },
     );
@@ -395,7 +403,9 @@ class _ResultRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                          fontSize: 12, color: kTextSecondary),
+                        fontSize: 12,
+                        color: kTextSecondary,
+                      ),
                     ),
                   ],
                   if (book.intro != null && book.intro!.isNotEmpty) ...[
@@ -458,9 +468,9 @@ class _Cover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget placeholder() => Container(
-          color: kChipBg,
-          child: Icon(Icons.menu_book, size: icon, color: kTextTertiary),
-        );
+      color: kChipBg,
+      child: Icon(Icons.menu_book, size: icon, color: kTextTertiary),
+    );
     return ClipRRect(
       borderRadius: BorderRadius.circular(8),
       child: SizedBox(
@@ -468,8 +478,11 @@ class _Cover extends StatelessWidget {
         height: size,
         child: url == null || url!.isEmpty
             ? placeholder()
-            : Image.network(url!, fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => placeholder()),
+            : Image.network(
+                url!,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => placeholder(),
+              ),
       ),
     );
   }
@@ -521,8 +534,7 @@ class _AudioMiniBar extends ConsumerWidget {
                     now.episode.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style:
-                        const TextStyle(fontSize: 12, color: kTextSecondary),
+                    style: const TextStyle(fontSize: 12, color: kTextSecondary),
                   ),
                 ],
               ),

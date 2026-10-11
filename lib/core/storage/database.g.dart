@@ -2468,6 +2468,1298 @@ class AudioBookmarkCompanion extends UpdateCompanion<AudioBookmarkData> {
   }
 }
 
+class $AudioResumeTable extends AudioResume
+    with TableInfo<$AudioResumeTable, AudioResumeData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AudioResumeTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _bookJsonMeta = const VerificationMeta(
+    'bookJson',
+  );
+  @override
+  late final GeneratedColumn<String> bookJson = GeneratedColumn<String>(
+    'book_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _totalEpisodesMeta = const VerificationMeta(
+    'totalEpisodes',
+  );
+  @override
+  late final GeneratedColumn<int> totalEpisodes = GeneratedColumn<int>(
+    'total_episodes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _episodeIndexMeta = const VerificationMeta(
+    'episodeIndex',
+  );
+  @override
+  late final GeneratedColumn<int> episodeIndex = GeneratedColumn<int>(
+    'episode_index',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _episodeCidMeta = const VerificationMeta(
+    'episodeCid',
+  );
+  @override
+  late final GeneratedColumn<String> episodeCid = GeneratedColumn<String>(
+    'episode_cid',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _episodeTitleMeta = const VerificationMeta(
+    'episodeTitle',
+  );
+  @override
+  late final GeneratedColumn<String> episodeTitle = GeneratedColumn<String>(
+    'episode_title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _positionMsMeta = const VerificationMeta(
+    'positionMs',
+  );
+  @override
+  late final GeneratedColumn<int> positionMs = GeneratedColumn<int>(
+    'position_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    bookJson,
+    totalEpisodes,
+    episodeIndex,
+    episodeCid,
+    episodeTitle,
+    positionMs,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'audio_resume';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AudioResumeData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('book_json')) {
+      context.handle(
+        _bookJsonMeta,
+        bookJson.isAcceptableOrUnknown(data['book_json']!, _bookJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bookJsonMeta);
+    }
+    if (data.containsKey('total_episodes')) {
+      context.handle(
+        _totalEpisodesMeta,
+        totalEpisodes.isAcceptableOrUnknown(
+          data['total_episodes']!,
+          _totalEpisodesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('episode_index')) {
+      context.handle(
+        _episodeIndexMeta,
+        episodeIndex.isAcceptableOrUnknown(
+          data['episode_index']!,
+          _episodeIndexMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_episodeIndexMeta);
+    }
+    if (data.containsKey('episode_cid')) {
+      context.handle(
+        _episodeCidMeta,
+        episodeCid.isAcceptableOrUnknown(data['episode_cid']!, _episodeCidMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_episodeCidMeta);
+    }
+    if (data.containsKey('episode_title')) {
+      context.handle(
+        _episodeTitleMeta,
+        episodeTitle.isAcceptableOrUnknown(
+          data['episode_title']!,
+          _episodeTitleMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_episodeTitleMeta);
+    }
+    if (data.containsKey('position_ms')) {
+      context.handle(
+        _positionMsMeta,
+        positionMs.isAcceptableOrUnknown(data['position_ms']!, _positionMsMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AudioResumeData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AudioResumeData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      bookJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}book_json'],
+      )!,
+      totalEpisodes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}total_episodes'],
+      )!,
+      episodeIndex: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}episode_index'],
+      )!,
+      episodeCid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}episode_cid'],
+      )!,
+      episodeTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}episode_title'],
+      )!,
+      positionMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position_ms'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $AudioResumeTable createAlias(String alias) {
+    return $AudioResumeTable(attachedDatabase, alias);
+  }
+}
+
+class AudioResumeData extends DataClass implements Insertable<AudioResumeData> {
+  final int id;
+  final String bookJson;
+  final int totalEpisodes;
+  final int episodeIndex;
+  final String episodeCid;
+  final String episodeTitle;
+  final int positionMs;
+  final DateTime updatedAt;
+  const AudioResumeData({
+    required this.id,
+    required this.bookJson,
+    required this.totalEpisodes,
+    required this.episodeIndex,
+    required this.episodeCid,
+    required this.episodeTitle,
+    required this.positionMs,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['book_json'] = Variable<String>(bookJson);
+    map['total_episodes'] = Variable<int>(totalEpisodes);
+    map['episode_index'] = Variable<int>(episodeIndex);
+    map['episode_cid'] = Variable<String>(episodeCid);
+    map['episode_title'] = Variable<String>(episodeTitle);
+    map['position_ms'] = Variable<int>(positionMs);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  AudioResumeCompanion toCompanion(bool nullToAbsent) {
+    return AudioResumeCompanion(
+      id: Value(id),
+      bookJson: Value(bookJson),
+      totalEpisodes: Value(totalEpisodes),
+      episodeIndex: Value(episodeIndex),
+      episodeCid: Value(episodeCid),
+      episodeTitle: Value(episodeTitle),
+      positionMs: Value(positionMs),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory AudioResumeData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AudioResumeData(
+      id: serializer.fromJson<int>(json['id']),
+      bookJson: serializer.fromJson<String>(json['bookJson']),
+      totalEpisodes: serializer.fromJson<int>(json['totalEpisodes']),
+      episodeIndex: serializer.fromJson<int>(json['episodeIndex']),
+      episodeCid: serializer.fromJson<String>(json['episodeCid']),
+      episodeTitle: serializer.fromJson<String>(json['episodeTitle']),
+      positionMs: serializer.fromJson<int>(json['positionMs']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'bookJson': serializer.toJson<String>(bookJson),
+      'totalEpisodes': serializer.toJson<int>(totalEpisodes),
+      'episodeIndex': serializer.toJson<int>(episodeIndex),
+      'episodeCid': serializer.toJson<String>(episodeCid),
+      'episodeTitle': serializer.toJson<String>(episodeTitle),
+      'positionMs': serializer.toJson<int>(positionMs),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  AudioResumeData copyWith({
+    int? id,
+    String? bookJson,
+    int? totalEpisodes,
+    int? episodeIndex,
+    String? episodeCid,
+    String? episodeTitle,
+    int? positionMs,
+    DateTime? updatedAt,
+  }) => AudioResumeData(
+    id: id ?? this.id,
+    bookJson: bookJson ?? this.bookJson,
+    totalEpisodes: totalEpisodes ?? this.totalEpisodes,
+    episodeIndex: episodeIndex ?? this.episodeIndex,
+    episodeCid: episodeCid ?? this.episodeCid,
+    episodeTitle: episodeTitle ?? this.episodeTitle,
+    positionMs: positionMs ?? this.positionMs,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  AudioResumeData copyWithCompanion(AudioResumeCompanion data) {
+    return AudioResumeData(
+      id: data.id.present ? data.id.value : this.id,
+      bookJson: data.bookJson.present ? data.bookJson.value : this.bookJson,
+      totalEpisodes: data.totalEpisodes.present
+          ? data.totalEpisodes.value
+          : this.totalEpisodes,
+      episodeIndex: data.episodeIndex.present
+          ? data.episodeIndex.value
+          : this.episodeIndex,
+      episodeCid: data.episodeCid.present
+          ? data.episodeCid.value
+          : this.episodeCid,
+      episodeTitle: data.episodeTitle.present
+          ? data.episodeTitle.value
+          : this.episodeTitle,
+      positionMs: data.positionMs.present
+          ? data.positionMs.value
+          : this.positionMs,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AudioResumeData(')
+          ..write('id: $id, ')
+          ..write('bookJson: $bookJson, ')
+          ..write('totalEpisodes: $totalEpisodes, ')
+          ..write('episodeIndex: $episodeIndex, ')
+          ..write('episodeCid: $episodeCid, ')
+          ..write('episodeTitle: $episodeTitle, ')
+          ..write('positionMs: $positionMs, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    bookJson,
+    totalEpisodes,
+    episodeIndex,
+    episodeCid,
+    episodeTitle,
+    positionMs,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AudioResumeData &&
+          other.id == this.id &&
+          other.bookJson == this.bookJson &&
+          other.totalEpisodes == this.totalEpisodes &&
+          other.episodeIndex == this.episodeIndex &&
+          other.episodeCid == this.episodeCid &&
+          other.episodeTitle == this.episodeTitle &&
+          other.positionMs == this.positionMs &&
+          other.updatedAt == this.updatedAt);
+}
+
+class AudioResumeCompanion extends UpdateCompanion<AudioResumeData> {
+  final Value<int> id;
+  final Value<String> bookJson;
+  final Value<int> totalEpisodes;
+  final Value<int> episodeIndex;
+  final Value<String> episodeCid;
+  final Value<String> episodeTitle;
+  final Value<int> positionMs;
+  final Value<DateTime> updatedAt;
+  const AudioResumeCompanion({
+    this.id = const Value.absent(),
+    this.bookJson = const Value.absent(),
+    this.totalEpisodes = const Value.absent(),
+    this.episodeIndex = const Value.absent(),
+    this.episodeCid = const Value.absent(),
+    this.episodeTitle = const Value.absent(),
+    this.positionMs = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+  });
+  AudioResumeCompanion.insert({
+    this.id = const Value.absent(),
+    required String bookJson,
+    this.totalEpisodes = const Value.absent(),
+    required int episodeIndex,
+    required String episodeCid,
+    required String episodeTitle,
+    this.positionMs = const Value.absent(),
+    required DateTime updatedAt,
+  }) : bookJson = Value(bookJson),
+       episodeIndex = Value(episodeIndex),
+       episodeCid = Value(episodeCid),
+       episodeTitle = Value(episodeTitle),
+       updatedAt = Value(updatedAt);
+  static Insertable<AudioResumeData> custom({
+    Expression<int>? id,
+    Expression<String>? bookJson,
+    Expression<int>? totalEpisodes,
+    Expression<int>? episodeIndex,
+    Expression<String>? episodeCid,
+    Expression<String>? episodeTitle,
+    Expression<int>? positionMs,
+    Expression<DateTime>? updatedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (bookJson != null) 'book_json': bookJson,
+      if (totalEpisodes != null) 'total_episodes': totalEpisodes,
+      if (episodeIndex != null) 'episode_index': episodeIndex,
+      if (episodeCid != null) 'episode_cid': episodeCid,
+      if (episodeTitle != null) 'episode_title': episodeTitle,
+      if (positionMs != null) 'position_ms': positionMs,
+      if (updatedAt != null) 'updated_at': updatedAt,
+    });
+  }
+
+  AudioResumeCompanion copyWith({
+    Value<int>? id,
+    Value<String>? bookJson,
+    Value<int>? totalEpisodes,
+    Value<int>? episodeIndex,
+    Value<String>? episodeCid,
+    Value<String>? episodeTitle,
+    Value<int>? positionMs,
+    Value<DateTime>? updatedAt,
+  }) {
+    return AudioResumeCompanion(
+      id: id ?? this.id,
+      bookJson: bookJson ?? this.bookJson,
+      totalEpisodes: totalEpisodes ?? this.totalEpisodes,
+      episodeIndex: episodeIndex ?? this.episodeIndex,
+      episodeCid: episodeCid ?? this.episodeCid,
+      episodeTitle: episodeTitle ?? this.episodeTitle,
+      positionMs: positionMs ?? this.positionMs,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (bookJson.present) {
+      map['book_json'] = Variable<String>(bookJson.value);
+    }
+    if (totalEpisodes.present) {
+      map['total_episodes'] = Variable<int>(totalEpisodes.value);
+    }
+    if (episodeIndex.present) {
+      map['episode_index'] = Variable<int>(episodeIndex.value);
+    }
+    if (episodeCid.present) {
+      map['episode_cid'] = Variable<String>(episodeCid.value);
+    }
+    if (episodeTitle.present) {
+      map['episode_title'] = Variable<String>(episodeTitle.value);
+    }
+    if (positionMs.present) {
+      map['position_ms'] = Variable<int>(positionMs.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AudioResumeCompanion(')
+          ..write('id: $id, ')
+          ..write('bookJson: $bookJson, ')
+          ..write('totalEpisodes: $totalEpisodes, ')
+          ..write('episodeIndex: $episodeIndex, ')
+          ..write('episodeCid: $episodeCid, ')
+          ..write('episodeTitle: $episodeTitle, ')
+          ..write('positionMs: $positionMs, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AudioEpisodeCacheTable extends AudioEpisodeCache
+    with TableInfo<$AudioEpisodeCacheTable, AudioEpisodeCacheData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AudioEpisodeCacheTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _cacheKeyMeta = const VerificationMeta(
+    'cacheKey',
+  );
+  @override
+  late final GeneratedColumn<String> cacheKey = GeneratedColumn<String>(
+    'cache_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bookKeyMeta = const VerificationMeta(
+    'bookKey',
+  );
+  @override
+  late final GeneratedColumn<String> bookKey = GeneratedColumn<String>(
+    'book_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bookJsonMeta = const VerificationMeta(
+    'bookJson',
+  );
+  @override
+  late final GeneratedColumn<String> bookJson = GeneratedColumn<String>(
+    'book_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _episodeIndexMeta = const VerificationMeta(
+    'episodeIndex',
+  );
+  @override
+  late final GeneratedColumn<int> episodeIndex = GeneratedColumn<int>(
+    'episode_index',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _episodeCidMeta = const VerificationMeta(
+    'episodeCid',
+  );
+  @override
+  late final GeneratedColumn<String> episodeCid = GeneratedColumn<String>(
+    'episode_cid',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _episodeTitleMeta = const VerificationMeta(
+    'episodeTitle',
+  );
+  @override
+  late final GeneratedColumn<String> episodeTitle = GeneratedColumn<String>(
+    'episode_title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bytesMeta = const VerificationMeta('bytes');
+  @override
+  late final GeneratedColumn<int> bytes = GeneratedColumn<int>(
+    'bytes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _totalBytesMeta = const VerificationMeta(
+    'totalBytes',
+  );
+  @override
+  late final GeneratedColumn<int> totalBytes = GeneratedColumn<int>(
+    'total_bytes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _localPathMeta = const VerificationMeta(
+    'localPath',
+  );
+  @override
+  late final GeneratedColumn<String> localPath = GeneratedColumn<String>(
+    'local_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _errorMessageMeta = const VerificationMeta(
+    'errorMessage',
+  );
+  @override
+  late final GeneratedColumn<String> errorMessage = GeneratedColumn<String>(
+    'error_message',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lastAccessedAtMeta = const VerificationMeta(
+    'lastAccessedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastAccessedAt =
+      GeneratedColumn<DateTime>(
+        'last_accessed_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      );
+  @override
+  List<GeneratedColumn> get $columns => [
+    cacheKey,
+    bookKey,
+    bookJson,
+    episodeIndex,
+    episodeCid,
+    episodeTitle,
+    status,
+    bytes,
+    totalBytes,
+    localPath,
+    errorMessage,
+    updatedAt,
+    lastAccessedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'audio_episode_cache';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AudioEpisodeCacheData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('cache_key')) {
+      context.handle(
+        _cacheKeyMeta,
+        cacheKey.isAcceptableOrUnknown(data['cache_key']!, _cacheKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_cacheKeyMeta);
+    }
+    if (data.containsKey('book_key')) {
+      context.handle(
+        _bookKeyMeta,
+        bookKey.isAcceptableOrUnknown(data['book_key']!, _bookKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bookKeyMeta);
+    }
+    if (data.containsKey('book_json')) {
+      context.handle(
+        _bookJsonMeta,
+        bookJson.isAcceptableOrUnknown(data['book_json']!, _bookJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bookJsonMeta);
+    }
+    if (data.containsKey('episode_index')) {
+      context.handle(
+        _episodeIndexMeta,
+        episodeIndex.isAcceptableOrUnknown(
+          data['episode_index']!,
+          _episodeIndexMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_episodeIndexMeta);
+    }
+    if (data.containsKey('episode_cid')) {
+      context.handle(
+        _episodeCidMeta,
+        episodeCid.isAcceptableOrUnknown(data['episode_cid']!, _episodeCidMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_episodeCidMeta);
+    }
+    if (data.containsKey('episode_title')) {
+      context.handle(
+        _episodeTitleMeta,
+        episodeTitle.isAcceptableOrUnknown(
+          data['episode_title']!,
+          _episodeTitleMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_episodeTitleMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('bytes')) {
+      context.handle(
+        _bytesMeta,
+        bytes.isAcceptableOrUnknown(data['bytes']!, _bytesMeta),
+      );
+    }
+    if (data.containsKey('total_bytes')) {
+      context.handle(
+        _totalBytesMeta,
+        totalBytes.isAcceptableOrUnknown(data['total_bytes']!, _totalBytesMeta),
+      );
+    }
+    if (data.containsKey('local_path')) {
+      context.handle(
+        _localPathMeta,
+        localPath.isAcceptableOrUnknown(data['local_path']!, _localPathMeta),
+      );
+    }
+    if (data.containsKey('error_message')) {
+      context.handle(
+        _errorMessageMeta,
+        errorMessage.isAcceptableOrUnknown(
+          data['error_message']!,
+          _errorMessageMeta,
+        ),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('last_accessed_at')) {
+      context.handle(
+        _lastAccessedAtMeta,
+        lastAccessedAt.isAcceptableOrUnknown(
+          data['last_accessed_at']!,
+          _lastAccessedAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_lastAccessedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {cacheKey};
+  @override
+  AudioEpisodeCacheData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AudioEpisodeCacheData(
+      cacheKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cache_key'],
+      )!,
+      bookKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}book_key'],
+      )!,
+      bookJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}book_json'],
+      )!,
+      episodeIndex: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}episode_index'],
+      )!,
+      episodeCid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}episode_cid'],
+      )!,
+      episodeTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}episode_title'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      bytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}bytes'],
+      )!,
+      totalBytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}total_bytes'],
+      )!,
+      localPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}local_path'],
+      ),
+      errorMessage: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}error_message'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      lastAccessedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_accessed_at'],
+      )!,
+    );
+  }
+
+  @override
+  $AudioEpisodeCacheTable createAlias(String alias) {
+    return $AudioEpisodeCacheTable(attachedDatabase, alias);
+  }
+}
+
+class AudioEpisodeCacheData extends DataClass
+    implements Insertable<AudioEpisodeCacheData> {
+  final String cacheKey;
+  final String bookKey;
+  final String bookJson;
+  final int episodeIndex;
+  final String episodeCid;
+  final String episodeTitle;
+  final String status;
+  final int bytes;
+  final int totalBytes;
+  final String? localPath;
+  final String? errorMessage;
+  final DateTime updatedAt;
+  final DateTime lastAccessedAt;
+  const AudioEpisodeCacheData({
+    required this.cacheKey,
+    required this.bookKey,
+    required this.bookJson,
+    required this.episodeIndex,
+    required this.episodeCid,
+    required this.episodeTitle,
+    required this.status,
+    required this.bytes,
+    required this.totalBytes,
+    this.localPath,
+    this.errorMessage,
+    required this.updatedAt,
+    required this.lastAccessedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['cache_key'] = Variable<String>(cacheKey);
+    map['book_key'] = Variable<String>(bookKey);
+    map['book_json'] = Variable<String>(bookJson);
+    map['episode_index'] = Variable<int>(episodeIndex);
+    map['episode_cid'] = Variable<String>(episodeCid);
+    map['episode_title'] = Variable<String>(episodeTitle);
+    map['status'] = Variable<String>(status);
+    map['bytes'] = Variable<int>(bytes);
+    map['total_bytes'] = Variable<int>(totalBytes);
+    if (!nullToAbsent || localPath != null) {
+      map['local_path'] = Variable<String>(localPath);
+    }
+    if (!nullToAbsent || errorMessage != null) {
+      map['error_message'] = Variable<String>(errorMessage);
+    }
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['last_accessed_at'] = Variable<DateTime>(lastAccessedAt);
+    return map;
+  }
+
+  AudioEpisodeCacheCompanion toCompanion(bool nullToAbsent) {
+    return AudioEpisodeCacheCompanion(
+      cacheKey: Value(cacheKey),
+      bookKey: Value(bookKey),
+      bookJson: Value(bookJson),
+      episodeIndex: Value(episodeIndex),
+      episodeCid: Value(episodeCid),
+      episodeTitle: Value(episodeTitle),
+      status: Value(status),
+      bytes: Value(bytes),
+      totalBytes: Value(totalBytes),
+      localPath: localPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(localPath),
+      errorMessage: errorMessage == null && nullToAbsent
+          ? const Value.absent()
+          : Value(errorMessage),
+      updatedAt: Value(updatedAt),
+      lastAccessedAt: Value(lastAccessedAt),
+    );
+  }
+
+  factory AudioEpisodeCacheData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AudioEpisodeCacheData(
+      cacheKey: serializer.fromJson<String>(json['cacheKey']),
+      bookKey: serializer.fromJson<String>(json['bookKey']),
+      bookJson: serializer.fromJson<String>(json['bookJson']),
+      episodeIndex: serializer.fromJson<int>(json['episodeIndex']),
+      episodeCid: serializer.fromJson<String>(json['episodeCid']),
+      episodeTitle: serializer.fromJson<String>(json['episodeTitle']),
+      status: serializer.fromJson<String>(json['status']),
+      bytes: serializer.fromJson<int>(json['bytes']),
+      totalBytes: serializer.fromJson<int>(json['totalBytes']),
+      localPath: serializer.fromJson<String?>(json['localPath']),
+      errorMessage: serializer.fromJson<String?>(json['errorMessage']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      lastAccessedAt: serializer.fromJson<DateTime>(json['lastAccessedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'cacheKey': serializer.toJson<String>(cacheKey),
+      'bookKey': serializer.toJson<String>(bookKey),
+      'bookJson': serializer.toJson<String>(bookJson),
+      'episodeIndex': serializer.toJson<int>(episodeIndex),
+      'episodeCid': serializer.toJson<String>(episodeCid),
+      'episodeTitle': serializer.toJson<String>(episodeTitle),
+      'status': serializer.toJson<String>(status),
+      'bytes': serializer.toJson<int>(bytes),
+      'totalBytes': serializer.toJson<int>(totalBytes),
+      'localPath': serializer.toJson<String?>(localPath),
+      'errorMessage': serializer.toJson<String?>(errorMessage),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'lastAccessedAt': serializer.toJson<DateTime>(lastAccessedAt),
+    };
+  }
+
+  AudioEpisodeCacheData copyWith({
+    String? cacheKey,
+    String? bookKey,
+    String? bookJson,
+    int? episodeIndex,
+    String? episodeCid,
+    String? episodeTitle,
+    String? status,
+    int? bytes,
+    int? totalBytes,
+    Value<String?> localPath = const Value.absent(),
+    Value<String?> errorMessage = const Value.absent(),
+    DateTime? updatedAt,
+    DateTime? lastAccessedAt,
+  }) => AudioEpisodeCacheData(
+    cacheKey: cacheKey ?? this.cacheKey,
+    bookKey: bookKey ?? this.bookKey,
+    bookJson: bookJson ?? this.bookJson,
+    episodeIndex: episodeIndex ?? this.episodeIndex,
+    episodeCid: episodeCid ?? this.episodeCid,
+    episodeTitle: episodeTitle ?? this.episodeTitle,
+    status: status ?? this.status,
+    bytes: bytes ?? this.bytes,
+    totalBytes: totalBytes ?? this.totalBytes,
+    localPath: localPath.present ? localPath.value : this.localPath,
+    errorMessage: errorMessage.present ? errorMessage.value : this.errorMessage,
+    updatedAt: updatedAt ?? this.updatedAt,
+    lastAccessedAt: lastAccessedAt ?? this.lastAccessedAt,
+  );
+  AudioEpisodeCacheData copyWithCompanion(AudioEpisodeCacheCompanion data) {
+    return AudioEpisodeCacheData(
+      cacheKey: data.cacheKey.present ? data.cacheKey.value : this.cacheKey,
+      bookKey: data.bookKey.present ? data.bookKey.value : this.bookKey,
+      bookJson: data.bookJson.present ? data.bookJson.value : this.bookJson,
+      episodeIndex: data.episodeIndex.present
+          ? data.episodeIndex.value
+          : this.episodeIndex,
+      episodeCid: data.episodeCid.present
+          ? data.episodeCid.value
+          : this.episodeCid,
+      episodeTitle: data.episodeTitle.present
+          ? data.episodeTitle.value
+          : this.episodeTitle,
+      status: data.status.present ? data.status.value : this.status,
+      bytes: data.bytes.present ? data.bytes.value : this.bytes,
+      totalBytes: data.totalBytes.present
+          ? data.totalBytes.value
+          : this.totalBytes,
+      localPath: data.localPath.present ? data.localPath.value : this.localPath,
+      errorMessage: data.errorMessage.present
+          ? data.errorMessage.value
+          : this.errorMessage,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      lastAccessedAt: data.lastAccessedAt.present
+          ? data.lastAccessedAt.value
+          : this.lastAccessedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AudioEpisodeCacheData(')
+          ..write('cacheKey: $cacheKey, ')
+          ..write('bookKey: $bookKey, ')
+          ..write('bookJson: $bookJson, ')
+          ..write('episodeIndex: $episodeIndex, ')
+          ..write('episodeCid: $episodeCid, ')
+          ..write('episodeTitle: $episodeTitle, ')
+          ..write('status: $status, ')
+          ..write('bytes: $bytes, ')
+          ..write('totalBytes: $totalBytes, ')
+          ..write('localPath: $localPath, ')
+          ..write('errorMessage: $errorMessage, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('lastAccessedAt: $lastAccessedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    cacheKey,
+    bookKey,
+    bookJson,
+    episodeIndex,
+    episodeCid,
+    episodeTitle,
+    status,
+    bytes,
+    totalBytes,
+    localPath,
+    errorMessage,
+    updatedAt,
+    lastAccessedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AudioEpisodeCacheData &&
+          other.cacheKey == this.cacheKey &&
+          other.bookKey == this.bookKey &&
+          other.bookJson == this.bookJson &&
+          other.episodeIndex == this.episodeIndex &&
+          other.episodeCid == this.episodeCid &&
+          other.episodeTitle == this.episodeTitle &&
+          other.status == this.status &&
+          other.bytes == this.bytes &&
+          other.totalBytes == this.totalBytes &&
+          other.localPath == this.localPath &&
+          other.errorMessage == this.errorMessage &&
+          other.updatedAt == this.updatedAt &&
+          other.lastAccessedAt == this.lastAccessedAt);
+}
+
+class AudioEpisodeCacheCompanion
+    extends UpdateCompanion<AudioEpisodeCacheData> {
+  final Value<String> cacheKey;
+  final Value<String> bookKey;
+  final Value<String> bookJson;
+  final Value<int> episodeIndex;
+  final Value<String> episodeCid;
+  final Value<String> episodeTitle;
+  final Value<String> status;
+  final Value<int> bytes;
+  final Value<int> totalBytes;
+  final Value<String?> localPath;
+  final Value<String?> errorMessage;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime> lastAccessedAt;
+  final Value<int> rowid;
+  const AudioEpisodeCacheCompanion({
+    this.cacheKey = const Value.absent(),
+    this.bookKey = const Value.absent(),
+    this.bookJson = const Value.absent(),
+    this.episodeIndex = const Value.absent(),
+    this.episodeCid = const Value.absent(),
+    this.episodeTitle = const Value.absent(),
+    this.status = const Value.absent(),
+    this.bytes = const Value.absent(),
+    this.totalBytes = const Value.absent(),
+    this.localPath = const Value.absent(),
+    this.errorMessage = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.lastAccessedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AudioEpisodeCacheCompanion.insert({
+    required String cacheKey,
+    required String bookKey,
+    required String bookJson,
+    required int episodeIndex,
+    required String episodeCid,
+    required String episodeTitle,
+    required String status,
+    this.bytes = const Value.absent(),
+    this.totalBytes = const Value.absent(),
+    this.localPath = const Value.absent(),
+    this.errorMessage = const Value.absent(),
+    required DateTime updatedAt,
+    required DateTime lastAccessedAt,
+    this.rowid = const Value.absent(),
+  }) : cacheKey = Value(cacheKey),
+       bookKey = Value(bookKey),
+       bookJson = Value(bookJson),
+       episodeIndex = Value(episodeIndex),
+       episodeCid = Value(episodeCid),
+       episodeTitle = Value(episodeTitle),
+       status = Value(status),
+       updatedAt = Value(updatedAt),
+       lastAccessedAt = Value(lastAccessedAt);
+  static Insertable<AudioEpisodeCacheData> custom({
+    Expression<String>? cacheKey,
+    Expression<String>? bookKey,
+    Expression<String>? bookJson,
+    Expression<int>? episodeIndex,
+    Expression<String>? episodeCid,
+    Expression<String>? episodeTitle,
+    Expression<String>? status,
+    Expression<int>? bytes,
+    Expression<int>? totalBytes,
+    Expression<String>? localPath,
+    Expression<String>? errorMessage,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? lastAccessedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (cacheKey != null) 'cache_key': cacheKey,
+      if (bookKey != null) 'book_key': bookKey,
+      if (bookJson != null) 'book_json': bookJson,
+      if (episodeIndex != null) 'episode_index': episodeIndex,
+      if (episodeCid != null) 'episode_cid': episodeCid,
+      if (episodeTitle != null) 'episode_title': episodeTitle,
+      if (status != null) 'status': status,
+      if (bytes != null) 'bytes': bytes,
+      if (totalBytes != null) 'total_bytes': totalBytes,
+      if (localPath != null) 'local_path': localPath,
+      if (errorMessage != null) 'error_message': errorMessage,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (lastAccessedAt != null) 'last_accessed_at': lastAccessedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AudioEpisodeCacheCompanion copyWith({
+    Value<String>? cacheKey,
+    Value<String>? bookKey,
+    Value<String>? bookJson,
+    Value<int>? episodeIndex,
+    Value<String>? episodeCid,
+    Value<String>? episodeTitle,
+    Value<String>? status,
+    Value<int>? bytes,
+    Value<int>? totalBytes,
+    Value<String?>? localPath,
+    Value<String?>? errorMessage,
+    Value<DateTime>? updatedAt,
+    Value<DateTime>? lastAccessedAt,
+    Value<int>? rowid,
+  }) {
+    return AudioEpisodeCacheCompanion(
+      cacheKey: cacheKey ?? this.cacheKey,
+      bookKey: bookKey ?? this.bookKey,
+      bookJson: bookJson ?? this.bookJson,
+      episodeIndex: episodeIndex ?? this.episodeIndex,
+      episodeCid: episodeCid ?? this.episodeCid,
+      episodeTitle: episodeTitle ?? this.episodeTitle,
+      status: status ?? this.status,
+      bytes: bytes ?? this.bytes,
+      totalBytes: totalBytes ?? this.totalBytes,
+      localPath: localPath ?? this.localPath,
+      errorMessage: errorMessage ?? this.errorMessage,
+      updatedAt: updatedAt ?? this.updatedAt,
+      lastAccessedAt: lastAccessedAt ?? this.lastAccessedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (cacheKey.present) {
+      map['cache_key'] = Variable<String>(cacheKey.value);
+    }
+    if (bookKey.present) {
+      map['book_key'] = Variable<String>(bookKey.value);
+    }
+    if (bookJson.present) {
+      map['book_json'] = Variable<String>(bookJson.value);
+    }
+    if (episodeIndex.present) {
+      map['episode_index'] = Variable<int>(episodeIndex.value);
+    }
+    if (episodeCid.present) {
+      map['episode_cid'] = Variable<String>(episodeCid.value);
+    }
+    if (episodeTitle.present) {
+      map['episode_title'] = Variable<String>(episodeTitle.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (bytes.present) {
+      map['bytes'] = Variable<int>(bytes.value);
+    }
+    if (totalBytes.present) {
+      map['total_bytes'] = Variable<int>(totalBytes.value);
+    }
+    if (localPath.present) {
+      map['local_path'] = Variable<String>(localPath.value);
+    }
+    if (errorMessage.present) {
+      map['error_message'] = Variable<String>(errorMessage.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (lastAccessedAt.present) {
+      map['last_accessed_at'] = Variable<DateTime>(lastAccessedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AudioEpisodeCacheCompanion(')
+          ..write('cacheKey: $cacheKey, ')
+          ..write('bookKey: $bookKey, ')
+          ..write('bookJson: $bookJson, ')
+          ..write('episodeIndex: $episodeIndex, ')
+          ..write('episodeCid: $episodeCid, ')
+          ..write('episodeTitle: $episodeTitle, ')
+          ..write('status: $status, ')
+          ..write('bytes: $bytes, ')
+          ..write('totalBytes: $totalBytes, ')
+          ..write('localPath: $localPath, ')
+          ..write('errorMessage: $errorMessage, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('lastAccessedAt: $lastAccessedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2477,6 +3769,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $RecentPlayedTable recentPlayed = $RecentPlayedTable(this);
   late final $DownloadTable download = $DownloadTable(this);
   late final $AudioBookmarkTable audioBookmark = $AudioBookmarkTable(this);
+  late final $AudioResumeTable audioResume = $AudioResumeTable(this);
+  late final $AudioEpisodeCacheTable audioEpisodeCache =
+      $AudioEpisodeCacheTable(this);
   late final SearchHistoryDao searchHistoryDao = SearchHistoryDao(
     this as AppDatabase,
   );
@@ -2486,6 +3781,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final DownloadDao downloadDao = DownloadDao(this as AppDatabase);
   late final AudioBookmarkDao audioBookmarkDao = AudioBookmarkDao(
+    this as AppDatabase,
+  );
+  late final AudioResumeDao audioResumeDao = AudioResumeDao(
+    this as AppDatabase,
+  );
+  late final AudioEpisodeCacheDao audioEpisodeCacheDao = AudioEpisodeCacheDao(
     this as AppDatabase,
   );
   @override
@@ -2499,6 +3800,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     recentPlayed,
     download,
     audioBookmark,
+    audioResume,
+    audioEpisodeCache,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -4038,6 +5341,644 @@ typedef $$AudioBookmarkTableProcessedTableManager =
       AudioBookmarkData,
       PrefetchHooks Function()
     >;
+typedef $$AudioResumeTableCreateCompanionBuilder =
+    AudioResumeCompanion Function({
+      Value<int> id,
+      required String bookJson,
+      Value<int> totalEpisodes,
+      required int episodeIndex,
+      required String episodeCid,
+      required String episodeTitle,
+      Value<int> positionMs,
+      required DateTime updatedAt,
+    });
+typedef $$AudioResumeTableUpdateCompanionBuilder =
+    AudioResumeCompanion Function({
+      Value<int> id,
+      Value<String> bookJson,
+      Value<int> totalEpisodes,
+      Value<int> episodeIndex,
+      Value<String> episodeCid,
+      Value<String> episodeTitle,
+      Value<int> positionMs,
+      Value<DateTime> updatedAt,
+    });
+
+class $$AudioResumeTableFilterComposer
+    extends Composer<_$AppDatabase, $AudioResumeTable> {
+  $$AudioResumeTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bookJson => $composableBuilder(
+    column: $table.bookJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get totalEpisodes => $composableBuilder(
+    column: $table.totalEpisodes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get episodeIndex => $composableBuilder(
+    column: $table.episodeIndex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get episodeCid => $composableBuilder(
+    column: $table.episodeCid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get episodeTitle => $composableBuilder(
+    column: $table.episodeTitle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get positionMs => $composableBuilder(
+    column: $table.positionMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AudioResumeTableOrderingComposer
+    extends Composer<_$AppDatabase, $AudioResumeTable> {
+  $$AudioResumeTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bookJson => $composableBuilder(
+    column: $table.bookJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get totalEpisodes => $composableBuilder(
+    column: $table.totalEpisodes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get episodeIndex => $composableBuilder(
+    column: $table.episodeIndex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get episodeCid => $composableBuilder(
+    column: $table.episodeCid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get episodeTitle => $composableBuilder(
+    column: $table.episodeTitle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get positionMs => $composableBuilder(
+    column: $table.positionMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AudioResumeTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AudioResumeTable> {
+  $$AudioResumeTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get bookJson =>
+      $composableBuilder(column: $table.bookJson, builder: (column) => column);
+
+  GeneratedColumn<int> get totalEpisodes => $composableBuilder(
+    column: $table.totalEpisodes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get episodeIndex => $composableBuilder(
+    column: $table.episodeIndex,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get episodeCid => $composableBuilder(
+    column: $table.episodeCid,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get episodeTitle => $composableBuilder(
+    column: $table.episodeTitle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get positionMs => $composableBuilder(
+    column: $table.positionMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$AudioResumeTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AudioResumeTable,
+          AudioResumeData,
+          $$AudioResumeTableFilterComposer,
+          $$AudioResumeTableOrderingComposer,
+          $$AudioResumeTableAnnotationComposer,
+          $$AudioResumeTableCreateCompanionBuilder,
+          $$AudioResumeTableUpdateCompanionBuilder,
+          (
+            AudioResumeData,
+            BaseReferences<_$AppDatabase, $AudioResumeTable, AudioResumeData>,
+          ),
+          AudioResumeData,
+          PrefetchHooks Function()
+        > {
+  $$AudioResumeTableTableManager(_$AppDatabase db, $AudioResumeTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AudioResumeTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AudioResumeTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AudioResumeTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> bookJson = const Value.absent(),
+                Value<int> totalEpisodes = const Value.absent(),
+                Value<int> episodeIndex = const Value.absent(),
+                Value<String> episodeCid = const Value.absent(),
+                Value<String> episodeTitle = const Value.absent(),
+                Value<int> positionMs = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+              }) => AudioResumeCompanion(
+                id: id,
+                bookJson: bookJson,
+                totalEpisodes: totalEpisodes,
+                episodeIndex: episodeIndex,
+                episodeCid: episodeCid,
+                episodeTitle: episodeTitle,
+                positionMs: positionMs,
+                updatedAt: updatedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String bookJson,
+                Value<int> totalEpisodes = const Value.absent(),
+                required int episodeIndex,
+                required String episodeCid,
+                required String episodeTitle,
+                Value<int> positionMs = const Value.absent(),
+                required DateTime updatedAt,
+              }) => AudioResumeCompanion.insert(
+                id: id,
+                bookJson: bookJson,
+                totalEpisodes: totalEpisodes,
+                episodeIndex: episodeIndex,
+                episodeCid: episodeCid,
+                episodeTitle: episodeTitle,
+                positionMs: positionMs,
+                updatedAt: updatedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AudioResumeTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AudioResumeTable,
+      AudioResumeData,
+      $$AudioResumeTableFilterComposer,
+      $$AudioResumeTableOrderingComposer,
+      $$AudioResumeTableAnnotationComposer,
+      $$AudioResumeTableCreateCompanionBuilder,
+      $$AudioResumeTableUpdateCompanionBuilder,
+      (
+        AudioResumeData,
+        BaseReferences<_$AppDatabase, $AudioResumeTable, AudioResumeData>,
+      ),
+      AudioResumeData,
+      PrefetchHooks Function()
+    >;
+typedef $$AudioEpisodeCacheTableCreateCompanionBuilder =
+    AudioEpisodeCacheCompanion Function({
+      required String cacheKey,
+      required String bookKey,
+      required String bookJson,
+      required int episodeIndex,
+      required String episodeCid,
+      required String episodeTitle,
+      required String status,
+      Value<int> bytes,
+      Value<int> totalBytes,
+      Value<String?> localPath,
+      Value<String?> errorMessage,
+      required DateTime updatedAt,
+      required DateTime lastAccessedAt,
+      Value<int> rowid,
+    });
+typedef $$AudioEpisodeCacheTableUpdateCompanionBuilder =
+    AudioEpisodeCacheCompanion Function({
+      Value<String> cacheKey,
+      Value<String> bookKey,
+      Value<String> bookJson,
+      Value<int> episodeIndex,
+      Value<String> episodeCid,
+      Value<String> episodeTitle,
+      Value<String> status,
+      Value<int> bytes,
+      Value<int> totalBytes,
+      Value<String?> localPath,
+      Value<String?> errorMessage,
+      Value<DateTime> updatedAt,
+      Value<DateTime> lastAccessedAt,
+      Value<int> rowid,
+    });
+
+class $$AudioEpisodeCacheTableFilterComposer
+    extends Composer<_$AppDatabase, $AudioEpisodeCacheTable> {
+  $$AudioEpisodeCacheTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get cacheKey => $composableBuilder(
+    column: $table.cacheKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bookKey => $composableBuilder(
+    column: $table.bookKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bookJson => $composableBuilder(
+    column: $table.bookJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get episodeIndex => $composableBuilder(
+    column: $table.episodeIndex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get episodeCid => $composableBuilder(
+    column: $table.episodeCid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get episodeTitle => $composableBuilder(
+    column: $table.episodeTitle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get bytes => $composableBuilder(
+    column: $table.bytes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get totalBytes => $composableBuilder(
+    column: $table.totalBytes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get localPath => $composableBuilder(
+    column: $table.localPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get errorMessage => $composableBuilder(
+    column: $table.errorMessage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastAccessedAt => $composableBuilder(
+    column: $table.lastAccessedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AudioEpisodeCacheTableOrderingComposer
+    extends Composer<_$AppDatabase, $AudioEpisodeCacheTable> {
+  $$AudioEpisodeCacheTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get cacheKey => $composableBuilder(
+    column: $table.cacheKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bookKey => $composableBuilder(
+    column: $table.bookKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bookJson => $composableBuilder(
+    column: $table.bookJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get episodeIndex => $composableBuilder(
+    column: $table.episodeIndex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get episodeCid => $composableBuilder(
+    column: $table.episodeCid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get episodeTitle => $composableBuilder(
+    column: $table.episodeTitle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get bytes => $composableBuilder(
+    column: $table.bytes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get totalBytes => $composableBuilder(
+    column: $table.totalBytes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get localPath => $composableBuilder(
+    column: $table.localPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get errorMessage => $composableBuilder(
+    column: $table.errorMessage,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastAccessedAt => $composableBuilder(
+    column: $table.lastAccessedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AudioEpisodeCacheTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AudioEpisodeCacheTable> {
+  $$AudioEpisodeCacheTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get cacheKey =>
+      $composableBuilder(column: $table.cacheKey, builder: (column) => column);
+
+  GeneratedColumn<String> get bookKey =>
+      $composableBuilder(column: $table.bookKey, builder: (column) => column);
+
+  GeneratedColumn<String> get bookJson =>
+      $composableBuilder(column: $table.bookJson, builder: (column) => column);
+
+  GeneratedColumn<int> get episodeIndex => $composableBuilder(
+    column: $table.episodeIndex,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get episodeCid => $composableBuilder(
+    column: $table.episodeCid,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get episodeTitle => $composableBuilder(
+    column: $table.episodeTitle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get bytes =>
+      $composableBuilder(column: $table.bytes, builder: (column) => column);
+
+  GeneratedColumn<int> get totalBytes => $composableBuilder(
+    column: $table.totalBytes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get localPath =>
+      $composableBuilder(column: $table.localPath, builder: (column) => column);
+
+  GeneratedColumn<String> get errorMessage => $composableBuilder(
+    column: $table.errorMessage,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastAccessedAt => $composableBuilder(
+    column: $table.lastAccessedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$AudioEpisodeCacheTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AudioEpisodeCacheTable,
+          AudioEpisodeCacheData,
+          $$AudioEpisodeCacheTableFilterComposer,
+          $$AudioEpisodeCacheTableOrderingComposer,
+          $$AudioEpisodeCacheTableAnnotationComposer,
+          $$AudioEpisodeCacheTableCreateCompanionBuilder,
+          $$AudioEpisodeCacheTableUpdateCompanionBuilder,
+          (
+            AudioEpisodeCacheData,
+            BaseReferences<
+              _$AppDatabase,
+              $AudioEpisodeCacheTable,
+              AudioEpisodeCacheData
+            >,
+          ),
+          AudioEpisodeCacheData,
+          PrefetchHooks Function()
+        > {
+  $$AudioEpisodeCacheTableTableManager(
+    _$AppDatabase db,
+    $AudioEpisodeCacheTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AudioEpisodeCacheTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AudioEpisodeCacheTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AudioEpisodeCacheTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> cacheKey = const Value.absent(),
+                Value<String> bookKey = const Value.absent(),
+                Value<String> bookJson = const Value.absent(),
+                Value<int> episodeIndex = const Value.absent(),
+                Value<String> episodeCid = const Value.absent(),
+                Value<String> episodeTitle = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<int> bytes = const Value.absent(),
+                Value<int> totalBytes = const Value.absent(),
+                Value<String?> localPath = const Value.absent(),
+                Value<String?> errorMessage = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime> lastAccessedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AudioEpisodeCacheCompanion(
+                cacheKey: cacheKey,
+                bookKey: bookKey,
+                bookJson: bookJson,
+                episodeIndex: episodeIndex,
+                episodeCid: episodeCid,
+                episodeTitle: episodeTitle,
+                status: status,
+                bytes: bytes,
+                totalBytes: totalBytes,
+                localPath: localPath,
+                errorMessage: errorMessage,
+                updatedAt: updatedAt,
+                lastAccessedAt: lastAccessedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String cacheKey,
+                required String bookKey,
+                required String bookJson,
+                required int episodeIndex,
+                required String episodeCid,
+                required String episodeTitle,
+                required String status,
+                Value<int> bytes = const Value.absent(),
+                Value<int> totalBytes = const Value.absent(),
+                Value<String?> localPath = const Value.absent(),
+                Value<String?> errorMessage = const Value.absent(),
+                required DateTime updatedAt,
+                required DateTime lastAccessedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => AudioEpisodeCacheCompanion.insert(
+                cacheKey: cacheKey,
+                bookKey: bookKey,
+                bookJson: bookJson,
+                episodeIndex: episodeIndex,
+                episodeCid: episodeCid,
+                episodeTitle: episodeTitle,
+                status: status,
+                bytes: bytes,
+                totalBytes: totalBytes,
+                localPath: localPath,
+                errorMessage: errorMessage,
+                updatedAt: updatedAt,
+                lastAccessedAt: lastAccessedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AudioEpisodeCacheTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AudioEpisodeCacheTable,
+      AudioEpisodeCacheData,
+      $$AudioEpisodeCacheTableFilterComposer,
+      $$AudioEpisodeCacheTableOrderingComposer,
+      $$AudioEpisodeCacheTableAnnotationComposer,
+      $$AudioEpisodeCacheTableCreateCompanionBuilder,
+      $$AudioEpisodeCacheTableUpdateCompanionBuilder,
+      (
+        AudioEpisodeCacheData,
+        BaseReferences<
+          _$AppDatabase,
+          $AudioEpisodeCacheTable,
+          AudioEpisodeCacheData
+        >,
+      ),
+      AudioEpisodeCacheData,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -4054,6 +5995,10 @@ class $AppDatabaseManager {
       $$DownloadTableTableManager(_db, _db.download);
   $$AudioBookmarkTableTableManager get audioBookmark =>
       $$AudioBookmarkTableTableManager(_db, _db.audioBookmark);
+  $$AudioResumeTableTableManager get audioResume =>
+      $$AudioResumeTableTableManager(_db, _db.audioResume);
+  $$AudioEpisodeCacheTableTableManager get audioEpisodeCache =>
+      $$AudioEpisodeCacheTableTableManager(_db, _db.audioEpisodeCache);
 }
 
 mixin _$SearchHistoryDaoMixin on DatabaseAccessor<AppDatabase> {
@@ -4117,4 +6062,32 @@ class AudioBookmarkDaoManager {
   AudioBookmarkDaoManager(this._db);
   $$AudioBookmarkTableTableManager get audioBookmark =>
       $$AudioBookmarkTableTableManager(_db.attachedDatabase, _db.audioBookmark);
+}
+
+mixin _$AudioResumeDaoMixin on DatabaseAccessor<AppDatabase> {
+  $AudioResumeTable get audioResume => attachedDatabase.audioResume;
+  AudioResumeDaoManager get managers => AudioResumeDaoManager(this);
+}
+
+class AudioResumeDaoManager {
+  final _$AudioResumeDaoMixin _db;
+  AudioResumeDaoManager(this._db);
+  $$AudioResumeTableTableManager get audioResume =>
+      $$AudioResumeTableTableManager(_db.attachedDatabase, _db.audioResume);
+}
+
+mixin _$AudioEpisodeCacheDaoMixin on DatabaseAccessor<AppDatabase> {
+  $AudioEpisodeCacheTable get audioEpisodeCache =>
+      attachedDatabase.audioEpisodeCache;
+  AudioEpisodeCacheDaoManager get managers => AudioEpisodeCacheDaoManager(this);
+}
+
+class AudioEpisodeCacheDaoManager {
+  final _$AudioEpisodeCacheDaoMixin _db;
+  AudioEpisodeCacheDaoManager(this._db);
+  $$AudioEpisodeCacheTableTableManager get audioEpisodeCache =>
+      $$AudioEpisodeCacheTableTableManager(
+        _db.attachedDatabase,
+        _db.audioEpisodeCache,
+      );
 }

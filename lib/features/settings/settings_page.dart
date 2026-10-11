@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/tokens.dart';
+import '../audio/audio_providers.dart';
 import '../bootstrap/dependencies.dart';
 
 /// Settings page — iOS grouped list style. Matches docs/floc-music
@@ -19,6 +20,7 @@ class SettingsPage extends ConsumerStatefulWidget {
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
   int _cacheBytes = 0;
+  int _audioCacheBytes = 0;
   bool _loadingCache = true;
 
   @override
@@ -30,12 +32,40 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Future<void> _refreshCache() async {
     setState(() => _loadingCache = true);
     final cm = ref.read(cacheManagerProvider);
-    final bytes = await cm.totalBytes();
+    final results = await Future.wait([
+      cm.totalBytes(),
+      ref.read(audioCacheManagerProvider).totalBytes(),
+    ]);
     if (!mounted) return;
     setState(() {
-      _cacheBytes = bytes;
+      _cacheBytes = results[0];
+      _audioCacheBytes = results[1];
       _loadingCache = false;
     });
+  }
+
+  Future<void> _confirmClearAudioCache() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('清除有声缓存'),
+        content: const Text('会删除所有已缓存的有声剧集，续播记录不会删除。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('清除'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await ref.read(audioCacheManagerProvider).clearAll();
+      await _refreshCache();
+    }
   }
 
   Future<void> _confirmClearCache() async {
@@ -66,10 +96,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: kBg2,
-      appBar: AppBar(
-        backgroundColor: kBg2,
-        title: const Text('设置'),
-      ),
+      appBar: AppBar(backgroundColor: kBg2, title: const Text('设置')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
@@ -77,7 +104,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             label: '缓存',
             children: [
               _Row(
-                label: '缓存占用',
+                label: '音乐缓存',
                 trailing: _loadingCache
                     ? const SizedBox(
                         width: 14,
@@ -87,10 +114,26 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     : _TrailingText(_fmtBytes(_cacheBytes)),
               ),
               _Row(
-                label: '清除缓存',
+                label: '有声缓存',
+                trailing: _loadingCache
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : _TrailingText(_fmtBytes(_audioCacheBytes)),
+              ),
+              _Row(
+                label: '清除音乐缓存',
                 destructive: true,
                 trailing: const _Chevron(),
                 onTap: _confirmClearCache,
+              ),
+              _Row(
+                label: '清除有声缓存',
+                destructive: true,
+                trailing: const _Chevron(),
+                onTap: _confirmClearAudioCache,
               ),
             ],
           ),
@@ -98,10 +141,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           const _Group(
             label: '关于',
             children: [
-              _Row(
-                label: 'floc music',
-                trailing: _TrailingText('个人多源音乐 app'),
-              ),
+              _Row(label: 'floc music', trailing: _TrailingText('个人多源音乐 app')),
             ],
           ),
         ],
@@ -154,11 +194,7 @@ class _Group extends StatelessWidget {
                   if (i < children.length - 1)
                     const Padding(
                       padding: EdgeInsets.only(left: 16),
-                      child: Divider(
-                        height: 0.5,
-                        thickness: 0.5,
-                        color: kHair,
-                      ),
+                      child: Divider(height: 0.5, thickness: 0.5, color: kHair),
                     ),
                 ],
               ],
@@ -229,10 +265,6 @@ class _Chevron extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Icon(
-      Icons.chevron_right,
-      size: 18,
-      color: kTextTertiary,
-    );
+    return const Icon(Icons.chevron_right, size: 18, color: kTextTertiary);
   }
 }

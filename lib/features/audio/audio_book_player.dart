@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/storage/database.dart';
 import '../player/media_session_source.dart';
+import 'audio_cache_manager.dart';
 import 'audiobook_models.dart';
 import 'audiobook_source.dart';
 
@@ -48,8 +49,7 @@ class AudioBookNowPlaying {
 
   /// Whether more episodes can be appended to the tail of [known] (used by the
   /// 选集 list's "加载更多").
-  bool get canLoadMoreTail =>
-      known.isNotEmpty && known.last.index < total - 1;
+  bool get canLoadMoreTail => known.isNotEmpty && known.last.index < total - 1;
 }
 
 /// Standalone audiobook player — its own [AudioPlayer]. Each episode is loaded
@@ -71,15 +71,19 @@ class AudioBookNowPlaying {
 class AudioBookPlayer implements MediaSessionSource {
   AudioBookPlayer({
     required AudiobookSources sources,
-    required AudioBookmarkDao dao,
+    required AudioBookmarkDao bookmarkDao,
+    required AudioResumeDao resumeDao,
+    required AudioCacheManager cache,
     required SharedPreferences prefs,
     Future<void> Function()? onActivate,
     void Function()? onDeactivate,
-  })  : _sources = sources,
-        _dao = dao,
-        _prefs = prefs,
-        _onActivate = onActivate,
-        _onDeactivate = onDeactivate {
+  }) : _sources = sources,
+       _bookmarkDao = bookmarkDao,
+       _resumeDao = resumeDao,
+       _cache = cache,
+       _prefs = prefs,
+       _onActivate = onActivate,
+       _onDeactivate = onDeactivate {
     _skipIntro = Duration(milliseconds: prefs.getInt(_kIntroKey) ?? 0);
     _skipOutro = Duration(milliseconds: prefs.getInt(_kOutroKey) ?? 0);
     _wire();
@@ -90,7 +94,9 @@ class AudioBookPlayer implements MediaSessionSource {
   /// The source backing the current book. Only valid once [_book] is set (all
   /// call sites below run after a book is loaded).
   AudiobookSource get _src => _sources.forBook(_book!);
-  final AudioBookmarkDao _dao;
+  final AudioBookmarkDao _bookmarkDao;
+  final AudioResumeDao _resumeDao;
+  final AudioCacheManager _cache;
   final SharedPreferences _prefs;
   final Future<void> Function()? _onActivate;
   final void Function()? _onDeactivate;
@@ -171,6 +177,8 @@ class AudioBookPlayer implements MediaSessionSource {
   AudioBookNowPlaying? _now;
   AudioBookNowPlaying? get nowPlaying => _now;
   Stream<AudioBookNowPlaying?> get nowPlayingStream => _nowController.stream;
+  bool _restoredPending = false;
+  Duration _restoredPosition = Duration.zero;
 
   @override
   Stream<Duration> get positionStream => _player.positionStream;
@@ -255,6 +263,21 @@ class AudioBookPlayer implements MediaSessionSource {
 
   // ---- entry points ---------------------------------------------------------
 
+  /// Restore the last listening snapshot without starting audio or touching
+  /// the network. The first play action resolves a local/network source.
+  Future<void> restoreLastSession() async {
+    final saved = await _resumeDao.latest();
+    if (saved == null || saved.episode.cid.isEmpty) return;
+    _book = saved.book;
+    _total = saved.totalEpisodes;
+    _index = saved.episode.index;
+    _current = saved.episode;
+    _known[saved.episode.index] = saved.episode;
+    _restoredPosition = saved.position;
+    _restoredPending = true;
+    _emit(resolving: false);
+  }
+
   /// Open a book at [index]. If [cid] is known (resuming a played book) it
   /// plays immediately; otherwise the containing directory page is loaded
   /// first to discover the cid. Then the surrounding page loads in the
@@ -269,6 +292,7 @@ class AudioBookPlayer implements MediaSessionSource {
     Duration startAt = Duration.zero,
   }) async {
     _resetAutoReload();
+    _restoredPending = false;
     // Fresh book → reset the loaded episode window.
     if (_book?.key != book.key) {
       _known.clear();
@@ -276,7 +300,8 @@ class AudioBookPlayer implements MediaSessionSource {
     _book = book;
     _total = total > 0 ? total : (book.totalEpisodes ?? 0);
     _index = index;
-    _current = _known[index] ??
+    _current =
+        _known[index] ??
         AudioEpisode(
           cid: cid ?? '',
           title: title ?? '第 ${index + 1} 集',
@@ -309,6 +334,13 @@ class AudioBookPlayer implements MediaSessionSource {
     _resetAutoReload();
     var ep = _known[index];
     if (ep == null) {
+      final cached = await _cacheEntryAt(index);
+      if (cached != null) {
+        ep = cached;
+        _known[index] = cached;
+      }
+    }
+    if (ep == null) {
       // Need its cid → load the page that contains it. Show a spinner while
       // we fetch (crossing a page boundary on next / 选集 hits the network).
       _index = index;
@@ -317,8 +349,9 @@ class AudioBookPlayer implements MediaSessionSource {
       // Bounded — a stuck directory fetch must not hang episode switching; if
       // it times out we fall through to the "找不到该集" error below.
       try {
-        await _loadPage(_src.pageForIndex(index))
-            .timeout(const Duration(seconds: 30));
+        await _loadPage(
+          _src.pageForIndex(index),
+        ).timeout(const Duration(seconds: 30));
       } catch (_) {}
       ep = _known[index];
     }
@@ -342,6 +375,19 @@ class AudioBookPlayer implements MediaSessionSource {
   }
 
   Future<void> togglePlay() async {
+    if (_restoredPending) {
+      _restoredPending = false;
+      final ep = _current;
+      if (ep != null) {
+        await _playAt(
+          _index,
+          ep.cid,
+          title: ep.title,
+          startAt: _restoredPosition,
+        );
+      }
+      return;
+    }
     if (_player.playing) {
       await pause();
     } else {
@@ -352,6 +398,10 @@ class AudioBookPlayer implements MediaSessionSource {
 
   @override
   Future<void> play() async {
+    if (_restoredPending) {
+      await togglePlay();
+      return;
+    }
     await _onActivate?.call();
     _player.play();
   }
@@ -406,6 +456,7 @@ class AudioBookPlayer implements MediaSessionSource {
     _book = null;
     _current = null;
     _known.clear();
+    _restoredPending = false;
     _onDeactivate?.call();
     _emitNull();
   }
@@ -435,17 +486,17 @@ class AudioBookPlayer implements MediaSessionSource {
       _nowController.stream.map((n) => n == null ? null : _mediaItemFor(n));
 
   MediaItem _mediaItemFor(AudioBookNowPlaying now) => MediaItem(
-        id: '${now.book.key}#${now.index}',
-        title: now.episode.title,
-        artist: (now.book.author != null && now.book.author!.isNotEmpty)
-            ? now.book.author
-            : now.book.name,
-        album: now.book.name,
-        artUri: (now.book.cover != null && now.book.cover!.isNotEmpty)
-            ? Uri.tryParse(now.book.cover!)
-            : null,
-        duration: _player.duration,
-      );
+    id: '${now.book.key}#${now.index}',
+    title: now.episode.title,
+    artist: (now.book.author != null && now.book.author!.isNotEmpty)
+        ? now.book.author
+        : now.book.name,
+    album: now.book.name,
+    artUri: (now.book.cover != null && now.book.cover!.isNotEmpty)
+        ? Uri.tryParse(now.book.cover!)
+        : null,
+    duration: _player.duration,
+  );
 
   // ---- internals ------------------------------------------------------------
 
@@ -460,8 +511,13 @@ class AudioBookPlayer implements MediaSessionSource {
     final token = ++_resolveToken;
     _index = index;
     _outroDone = false;
-    _current = _known[index] ??
-        AudioEpisode(cid: cid, title: title ?? '第 ${index + 1} 集', index: index);
+    _current =
+        _known[index] ??
+        AudioEpisode(
+          cid: cid,
+          title: title ?? '第 ${index + 1} 集',
+          index: index,
+        );
     _emit(resolving: true);
     await _onActivate?.call();
 
@@ -477,12 +533,21 @@ class AudioBookPlayer implements MediaSessionSource {
     for (var attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
         lastPhase = 'resolve';
-        _setStatus('解析音频 ($attempt/$maxAttempts)…');
-        // The player.html hop is slow (~10s) and the guard can retry; give it
-        // headroom but never wait forever — a stuck await is an endless spinner.
-        final url = await _src
-            .resolveAudioUrl(book.id, cid)
-            .timeout(const Duration(seconds: 25));
+        final episode = _current!;
+        final localPath = await _cache.localPath(book, episode);
+        final Uri uri;
+        if (localPath != null) {
+          _setStatus('读取本地缓存…');
+          uri = Uri.file(localPath);
+        } else {
+          _setStatus('解析音频 ($attempt/$maxAttempts)…');
+          // The player.html hop is slow (~10s) and the guard can retry; give it
+          // headroom but never wait forever — a stuck await is an endless spinner.
+          final url = await _src
+              .resolveAudioUrl(book.id, cid)
+              .timeout(const Duration(seconds: 25));
+          uri = Uri.parse(url);
+        }
         if (token != _resolveToken) return;
         lastPhase = 'load';
         _setStatus('加载音频 ($attempt/$maxAttempts)…');
@@ -492,7 +557,7 @@ class AudioBookPlayer implements MediaSessionSource {
         // the resolving flag would never clear. Cap it too: an iOS-incompatible
         // stream can sit "loading" forever without ever erroring or readying.
         final dur = await _player
-            .setAudioSource(AudioSource.uri(Uri.parse(url)))
+            .setAudioSource(AudioSource.uri(uri))
             .timeout(const Duration(seconds: 25));
         if (token != _resolveToken) return;
         // 片头: starting fresh → skip the intro; resuming → honour saved offset.
@@ -505,6 +570,15 @@ class AudioBookPlayer implements MediaSessionSource {
         _lastSaved = null;
         await _persist(seekTo);
         _prefetchWindow(index); // background — load titles for prev/next/选集
+        unawaited(
+          _cache.cacheNext(
+            book,
+            startIndex: index,
+            totalEpisodes: _total,
+            known: _known.values,
+            automatic: true,
+          ),
+        );
         return;
       } catch (e) {
         if (token != _resolveToken) return;
@@ -633,7 +707,13 @@ class AudioBookPlayer implements MediaSessionSource {
     final ep = _current;
     if (book == null || ep == null) return;
     try {
-      await _dao.updateProgress(
+      await _resumeDao.save(
+        book: book,
+        totalEpisodes: _total,
+        episode: ep,
+        position: position,
+      );
+      await _bookmarkDao.updateProgress(
         book.key,
         episodeIndex: _index,
         episodeCid: ep.cid,
@@ -641,7 +721,17 @@ class AudioBookPlayer implements MediaSessionSource {
         positionMs: position.inMilliseconds,
       );
     } catch (_) {
-      // Non-fatal (book may not be saved, or a transient DB error).
+      // Non-fatal: playback must never stop because a checkpoint failed.
+    }
+  }
+
+  Future<AudioEpisode?> _cacheEntryAt(int index) async {
+    final book = _book;
+    if (book == null) return null;
+    try {
+      return await _cache.episodeAt(book.key, index);
+    } catch (_) {
+      return null;
     }
   }
 
@@ -681,8 +771,7 @@ class AudioBookPlayer implements MediaSessionSource {
     _nowController.add(null);
   }
 
-  String _friendly(Object e) =>
-      e is AudiobookException ? e.message : '播放失败';
+  String _friendly(Object e) => e is AudiobookException ? e.message : '播放失败';
 
   Future<void> dispose() async {
     _sleepTicker?.cancel();

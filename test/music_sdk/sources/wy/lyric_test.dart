@@ -22,7 +22,10 @@ void main() {
         'lrc': {'lyric': '[00:01.00]hi'},
       },
     );
-    expect((await WyLyric(dio).getLyric(_song())).lyric, contains('[00:01.00]hi'));
+    expect(
+      (await WyLyric(dio).getLyric(_song())).lyric,
+      contains('[00:01.00]hi'),
+    );
   });
 
   test('populates tlyric + rlyric when present', () async {
@@ -41,7 +44,10 @@ void main() {
 
   test('empty lyric yields LyricInfo.empty', () async {
     final dio = fakeDio(
-      (_) => {'code': 200, 'lrc': {'lyric': ''}},
+      (_) => {
+        'code': 200,
+        'lrc': {'lyric': ''},
+      },
     );
     expect((await WyLyric(dio).getLyric(_song())).lyric, isEmpty);
   });
@@ -63,15 +69,25 @@ void main() {
     expect((await WyLyric(dio).getLyric(_song())).lyric, isEmpty);
   });
 
-  test('posts EAPI form (has params field) with song id in payload', () async {
-    final adapter = FakeHttpAdapter(
-      (_) => {'code': 200, 'lrc': {'lyric': '[00:01]x'}},
-    );
-    final dio = fakeDio((_) => null);
-    dio.httpClientAdapter = adapter;
-    await WyLyric(dio).getLyric(_song());
-    final req = adapter.requests.single;
-    expect(req.method, 'POST');
-    expect((req.data as Map)['params'], isA<String>());
-  });
+  test(
+    'GETs the public lyric endpoint with song id and all lyric variants',
+    () async {
+      final adapter = FakeHttpAdapter(
+        (_) => {
+          'code': 200,
+          'lrc': {'lyric': '[00:01]x'},
+        },
+      );
+      final dio = fakeDio((_) => null);
+      dio.httpClientAdapter = adapter;
+      await WyLyric(dio).getLyric(_song());
+      final req = adapter.requests.single;
+      expect(req.method, 'GET');
+      expect(req.uri.path, '/api/song/lyric');
+      expect(req.uri.queryParameters['id'], '12345');
+      expect(req.uri.queryParameters['lv'], '-1');
+      expect(req.uri.queryParameters['tv'], '-1');
+      expect(req.uri.queryParameters['rv'], '-1');
+    },
+  );
 }

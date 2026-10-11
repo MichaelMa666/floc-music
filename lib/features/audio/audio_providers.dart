@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/storage/database.dart';
 import 'audio_book_player.dart';
+import 'audio_cache_manager.dart';
 import 'audiobook_models.dart';
 import 'audiobook_source.dart';
 import 'ting39/ting39_source.dart';
@@ -33,6 +34,22 @@ final audioBookmarkDaoProvider = Provider<AudioBookmarkDao>(
       throw UnimplementedError('audioBookmarkDaoProvider must be overridden'),
 );
 
+final audioResumeDaoProvider = Provider<AudioResumeDao>(
+  (ref) =>
+      throw UnimplementedError('audioResumeDaoProvider must be overridden'),
+);
+
+final audioEpisodeCacheDaoProvider = Provider<AudioEpisodeCacheDao>(
+  (ref) => throw UnimplementedError(
+    'audioEpisodeCacheDaoProvider must be overridden',
+  ),
+);
+
+final audioCacheManagerProvider = Provider<AudioCacheManager>(
+  (ref) =>
+      throw UnimplementedError('audioCacheManagerProvider must be overridden'),
+);
+
 // ---- Reactive views ---------------------------------------------------------
 
 /// 有声收藏 list, most-recently-played first.
@@ -40,8 +57,20 @@ final savedAudioBooksProvider = StreamProvider<List<AudioBookmarkEntry>>((ref) {
   return ref.watch(audioBookmarkDaoProvider).watchAll();
 });
 
+final audioResumeProvider = StreamProvider<AudioResumeEntry?>((ref) {
+  return ref.watch(audioResumeDaoProvider).watchLatest();
+});
+
+final audioBookCacheProvider =
+    StreamProvider.family<List<AudioEpisodeCacheEntry>, String>((ref, bookKey) {
+      return ref.watch(audioEpisodeCacheDaoProvider).watchBook(bookKey);
+    });
+
 /// Is a given book (by [AudioBook.key]) in 收藏?
-final isAudioBookSavedProvider = StreamProvider.family<bool, String>((ref, key) {
+final isAudioBookSavedProvider = StreamProvider.family<bool, String>((
+  ref,
+  key,
+) {
   return ref.watch(audioBookmarkDaoProvider).watchIsSaved(key);
 });
 
@@ -49,14 +78,18 @@ final isAudioBookSavedProvider = StreamProvider.family<bool, String>((ref, key) 
 /// results interleaved round-robin so each site is represented near the top.
 /// A single failing source is tolerated (its results are just missing); only
 /// when *every* source fails is the error surfaced.
-final audioSearchProvider =
-    FutureProvider.family<List<AudioBook>, String>((ref, keyword) async {
+final audioSearchProvider = FutureProvider.family<List<AudioBook>, String>((
+  ref,
+  keyword,
+) async {
   final kw = keyword.trim();
   if (kw.isEmpty) return const [];
   final sources = ref.watch(audiobookSourcesProvider).all;
   final settled = await Future.wait([
     for (final s in sources)
-      s.search(kw).then<(List<AudioBook>, Object?)>(
+      s
+          .search(kw)
+          .then<(List<AudioBook>, Object?)>(
             (r) => (r, null),
             onError: (Object e, _) => (const <AudioBook>[], e),
           ),
@@ -76,7 +109,7 @@ final audioSearchProvider =
 /// single source dominates the head of the list.
 List<AudioBook> _interleave(List<List<AudioBook>> lists) {
   final out = <AudioBook>[];
-  for (var i = 0;; i++) {
+  for (var i = 0; ; i++) {
     var added = false;
     for (final l in lists) {
       if (i < l.length) {
@@ -93,8 +126,9 @@ List<AudioBook> _interleave(List<List<AudioBook>> lists) {
 
 final audioNowPlayingProvider = StreamProvider<AudioBookNowPlaying?>((ref) {
   final player = ref.watch(audioBookPlayerProvider);
-  return Stream<AudioBookNowPlaying?>.value(player.nowPlaying)
-      .followedByStream(player.nowPlayingStream);
+  return Stream<AudioBookNowPlaying?>.value(
+    player.nowPlaying,
+  ).followedByStream(player.nowPlayingStream);
 });
 
 /// just_audio's raw `positionStream` ticks ~5×/sec; the progress bar only needs
@@ -120,8 +154,9 @@ final audioPlayingProvider = StreamProvider<bool>((ref) {
 /// Remaining time on the 定时关闭 sleep timer; null when no timer is set.
 final audioSleepRemainingProvider = StreamProvider<Duration?>((ref) {
   final player = ref.watch(audioBookPlayerProvider);
-  return Stream<Duration?>.value(player.sleepRemaining)
-      .followedByStream(player.sleepRemainingStream);
+  return Stream<Duration?>.value(
+    player.sleepRemaining,
+  ).followedByStream(player.sleepRemainingStream);
 });
 
 extension<T> on Stream<T> {

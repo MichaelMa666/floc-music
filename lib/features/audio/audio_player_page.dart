@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/storage/database.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/toast/floc_toast.dart';
 import 'audio_book_player.dart';
 import 'audio_providers.dart';
+import 'audiobook_models.dart';
 
 /// Full-screen 有声 player. Independent of the music player — its own controls,
 /// episode picker and speed toggle. Reads the [AudioBookPlayer] streams.
@@ -189,7 +191,8 @@ class _ProgressBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final position = ref.watch(audioPositionProvider).valueOrNull ?? Duration.zero;
+    final position =
+        ref.watch(audioPositionProvider).valueOrNull ?? Duration.zero;
     final duration = ref.watch(audioDurationProvider).valueOrNull;
     final player = ref.read(audioBookPlayerProvider);
     final total = duration ?? Duration.zero;
@@ -365,6 +368,32 @@ class _BottomActions extends ConsumerWidget {
   }
 }
 
+Future<void> _cacheEpisodes(
+  BuildContext context,
+  WidgetRef ref,
+  AudioBookNowPlaying now,
+) async {
+  FlocToast.show(
+    context,
+    message: '开始缓存当前集及后续剧集',
+    icon: Icons.download_for_offline_outlined,
+  );
+  final count = await ref
+      .read(audioCacheManagerProvider)
+      .cacheNext(
+        now.book,
+        startIndex: now.index,
+        totalEpisodes: now.total,
+        known: now.known,
+      );
+  if (!context.mounted) return;
+  FlocToast.show(
+    context,
+    message: count > 0 ? '已缓存 $count 集，可离线播放' : '没有新增缓存',
+    icon: count > 0 ? Icons.offline_pin : Icons.info_outline,
+  );
+}
+
 void _showEpisodes(BuildContext context, AudioBookPlayer player) {
   showModalBottomSheet(
     context: context,
@@ -387,6 +416,17 @@ class _EpisodeSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final now = ref.watch(audioNowPlayingProvider).valueOrNull;
     if (now == null) return const SizedBox.shrink();
+    final cacheEntries =
+        ref.watch(audioBookCacheProvider(now.book.key)).valueOrNull ??
+        const <AudioEpisodeCacheEntry>[];
+    final cacheByCid = {
+      for (final entry in cacheEntries) entry.episode.cid: entry,
+    };
+    final caching = cacheEntries.any(
+      (entry) =>
+          entry.status == AudioCacheStatus.queued ||
+          entry.status == AudioCacheStatus.downloading,
+    );
     return DraggableScrollableSheet(
       initialChildSize: 0.7,
       minChildSize: 0.4,
@@ -429,7 +469,26 @@ class _EpisodeSheet extends ConsumerWidget {
                     Text(
                       '共 ${now.total} 集',
                       style: const TextStyle(
-                          fontSize: 13, color: kTextSecondary),
+                        fontSize: 13,
+                        color: kTextSecondary,
+                      ),
+                    ),
+                    const Spacer(),
+                    TextButton.icon(
+                      onPressed: caching
+                          ? null
+                          : () => _cacheEpisodes(context, ref, now),
+                      icon: caching
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(
+                              Icons.download_for_offline_outlined,
+                              size: 18,
+                            ),
+                      label: Text(caching ? '缓存中' : '缓存后10集'),
                     ),
                   ],
                 ),
@@ -447,14 +506,14 @@ class _EpisodeSheet extends ConsumerWidget {
                           child: SizedBox(
                             width: 18,
                             height: 18,
-                            child:
-                                CircularProgressIndicator(strokeWidth: 2),
+                            child: CircularProgressIndicator(strokeWidth: 2),
                           ),
                         ),
                       );
                     }
                     final ep = known[i];
                     final active = ep.index == now.index;
+                    final cached = cacheByCid[ep.cid];
                     return ListTile(
                       dense: true,
                       title: Text(
@@ -464,14 +523,34 @@ class _EpisodeSheet extends ConsumerWidget {
                         style: TextStyle(
                           fontSize: 14,
                           color: active ? kAccent : kTextPrimary,
-                          fontWeight:
-                              active ? FontWeight.w600 : FontWeight.w400,
+                          fontWeight: active
+                              ? FontWeight.w600
+                              : FontWeight.w400,
                         ),
                       ),
-                      trailing: active
-                          ? const Icon(Icons.volume_up,
-                              size: 18, color: kAccent)
-                          : null,
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (active)
+                            const Icon(
+                              Icons.volume_up,
+                              size: 18,
+                              color: kAccent,
+                            ),
+                          if (active) const SizedBox(width: 8),
+                          _EpisodeCacheAction(
+                            entry: cached,
+                            onDownload: caching
+                                ? null
+                                : () => _cacheSingleEpisode(
+                                    context,
+                                    ref,
+                                    now,
+                                    ep,
+                                  ),
+                          ),
+                        ],
+                      ),
                       onTap: () {
                         Navigator.of(context).pop();
                         player.goto(ep.index);
@@ -486,6 +565,74 @@ class _EpisodeSheet extends ConsumerWidget {
       },
     );
   }
+}
+
+class _EpisodeCacheAction extends StatelessWidget {
+  final AudioEpisodeCacheEntry? entry;
+  final VoidCallback? onDownload;
+
+  const _EpisodeCacheAction({required this.entry, required this.onDownload});
+
+  @override
+  Widget build(BuildContext context) {
+    final status = entry?.status;
+    if (status == AudioCacheStatus.done) {
+      return const Tooltip(
+        message: '已缓存',
+        child: Padding(
+          padding: EdgeInsets.all(12),
+          child: Icon(Icons.offline_pin, size: 20, color: kAccent),
+        ),
+      );
+    }
+    if (status == AudioCacheStatus.queued ||
+        status == AudioCacheStatus.downloading) {
+      final total = entry?.totalBytes ?? 0;
+      final bytes = entry?.bytes ?? 0;
+      final progress = total > 0 ? (bytes / total).clamp(0.0, 1.0) : null;
+      return Padding(
+        padding: const EdgeInsets.all(13),
+        child: SizedBox(
+          width: 18,
+          height: 18,
+          child: CircularProgressIndicator(value: progress, strokeWidth: 2),
+        ),
+      );
+    }
+    return IconButton(
+      tooltip: status == AudioCacheStatus.failed ? '重新缓存' : '缓存本集',
+      onPressed: onDownload,
+      icon: Icon(
+        status == AudioCacheStatus.failed
+            ? Icons.refresh_rounded
+            : Icons.download_for_offline_outlined,
+        size: 21,
+        color: onDownload == null ? kTextTertiary : kTextSecondary,
+      ),
+    );
+  }
+}
+
+Future<void> _cacheSingleEpisode(
+  BuildContext context,
+  WidgetRef ref,
+  AudioBookNowPlaying now,
+  AudioEpisode episode,
+) async {
+  FlocToast.show(
+    context,
+    message: '开始缓存「${episode.title}」',
+    icon: Icons.download_for_offline_outlined,
+  );
+  final cached = await ref
+      .read(audioCacheManagerProvider)
+      .cacheEpisode(now.book, episode);
+  if (!context.mounted) return;
+  FlocToast.show(
+    context,
+    message: cached ? '「${episode.title}」已缓存' : '缓存未完成，请稍后重试',
+    icon: cached ? Icons.offline_pin : Icons.info_outline,
+  );
 }
 
 void _showSleepTimer(BuildContext context, AudioBookPlayer player) {
@@ -535,7 +682,9 @@ class _SleepTimerSheetState extends ConsumerState<_SleepTimerSheet> {
   Widget build(BuildContext context) {
     final remaining = ref.watch(audioSleepRemainingProvider).valueOrNull;
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -599,8 +748,10 @@ class _SleepTimerSheetState extends ConsumerState<_SleepTimerSheet> {
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
               child: Row(
                 children: [
-                  const Text('自定义',
-                      style: TextStyle(fontSize: 15, color: kTextPrimary)),
+                  const Text(
+                    '自定义',
+                    style: TextStyle(fontSize: 15, color: kTextPrimary),
+                  ),
                   const Spacer(),
                   SizedBox(
                     width: 80,
@@ -622,12 +773,16 @@ class _SleepTimerSheetState extends ConsumerState<_SleepTimerSheet> {
                       decoration: InputDecoration(
                         hintText: '分钟',
                         hintStyle: const TextStyle(
-                            fontSize: 13, color: kTextTertiary),
+                          fontSize: 13,
+                          color: kTextTertiary,
+                        ),
                         isDense: true,
                         filled: true,
                         fillColor: kChipBg,
                         contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 6),
+                          horizontal: 8,
+                          vertical: 6,
+                        ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
                           borderSide: BorderSide.none,
@@ -639,8 +794,10 @@ class _SleepTimerSheetState extends ConsumerState<_SleepTimerSheet> {
                   const SizedBox(width: 10),
                   TextButton(
                     onPressed: () => _set(int.tryParse(_custom.text) ?? 0),
-                    child: const Text('确定',
-                        style: TextStyle(color: kAccent, fontSize: 15)),
+                    child: const Text(
+                      '确定',
+                      style: TextStyle(color: kAccent, fontSize: 15),
+                    ),
                   ),
                 ],
               ),
@@ -723,10 +880,12 @@ class _SkipSettingsSheetState extends State<_SkipSettingsSheet> {
   @override
   void initState() {
     super.initState();
-    _introC =
-        TextEditingController(text: '${widget.player.skipIntro.inSeconds}');
-    _outroC =
-        TextEditingController(text: '${widget.player.skipOutro.inSeconds}');
+    _introC = TextEditingController(
+      text: '${widget.player.skipIntro.inSeconds}',
+    );
+    _outroC = TextEditingController(
+      text: '${widget.player.skipOutro.inSeconds}',
+    );
   }
 
   @override
@@ -754,7 +913,9 @@ class _SkipSettingsSheetState extends State<_SkipSettingsSheet> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -831,7 +992,10 @@ class _InputRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       child: Row(
         children: [
-          Text(label, style: const TextStyle(fontSize: 15, color: kTextPrimary)),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 15, color: kTextPrimary),
+          ),
           const Spacer(),
           SizedBox(
             width: 72,
@@ -857,8 +1021,10 @@ class _InputRow extends StatelessWidget {
                 isDense: true,
                 filled: true,
                 fillColor: kChipBg,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 6,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
                   borderSide: BorderSide.none,
@@ -867,7 +1033,10 @@ class _InputRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          const Text('秒', style: TextStyle(fontSize: 14, color: kTextSecondary)),
+          const Text(
+            '秒',
+            style: TextStyle(fontSize: 14, color: kTextSecondary),
+          ),
         ],
       ),
     );
@@ -881,9 +1050,9 @@ Future<void> openAudioPlayerPage(BuildContext context) async {
   if (_playerRouteOpen) return;
   _playerRouteOpen = true;
   try {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const AudioPlayerPage()),
-    );
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const AudioPlayerPage()));
   } finally {
     _playerRouteOpen = false;
   }

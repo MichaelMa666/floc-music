@@ -12,6 +12,8 @@ import '../../core/ui/ios_action_sheet.dart';
 import '../../music_sdk/types.dart';
 import '../bootstrap/dependencies.dart';
 import '../audio/audio_home.dart';
+import '../audio/audio_player_page.dart';
+import '../audio/audio_providers.dart';
 import '../library/add_to_playlist_sheet.dart';
 import '../player/mini_player.dart';
 import '../player/player_page.dart';
@@ -51,6 +53,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
 
   /// 0 = 音乐 (search-as-home), 1 = 有声 (TODO placeholder).
   int _tab = 0;
+  static const _tabPreferenceKey = 'home_tab_index';
 
   @override
   void initState() {
@@ -58,10 +61,22 @@ class _HomeShellState extends ConsumerState<HomeShell>
     WidgetsBinding.instance.addObserver(this);
     // Defer subscription to first frame so ref is usable.
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _restoreTab();
       _subscribe();
       // Cold start: a 口令 may already be on the clipboard.
       _checkClipboardForShare();
     });
+  }
+
+  void _restoreTab() {
+    final saved = ref.read(sharedPreferencesProvider).getInt(_tabPreferenceKey);
+    if (!mounted || saved == null || saved < 0 || saved > 1) return;
+    setState(() => _tab = saved);
+  }
+
+  void _setTab(int index) {
+    setState(() => _tab = index);
+    ref.read(sharedPreferencesProvider).setInt(_tabPreferenceKey, index);
   }
 
   @override
@@ -204,8 +219,33 @@ class _HomeShellState extends ConsumerState<HomeShell>
     ).push(MaterialPageRoute(builder: (_) => const SettingsPage()));
   }
 
+  void _openAudioResume(AudioResumeEntry entry) {
+    final player = ref.read(audioBookPlayerProvider);
+    final now = player.nowPlaying;
+    if (now == null ||
+        now.book.key != entry.book.key ||
+        now.index != entry.episode.index) {
+      unawaited(
+        player.open(
+          entry.book,
+          index: entry.episode.index,
+          cid: entry.episode.cid,
+          title: entry.episode.title,
+          total: entry.totalEpisodes,
+          startAt: entry.position,
+        ),
+      );
+    } else if (!player.playing) {
+      // The startup restore intentionally prepares the last episode without
+      // playing. The header shortcut is an explicit one-tap resume action.
+      unawaited(player.play());
+    }
+    openAudioPlayerPage(context);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final audioResume = ref.watch(audioResumeProvider).valueOrNull;
     final scaffold = Scaffold(
       body: SafeArea(
         bottom: false,
@@ -213,8 +253,12 @@ class _HomeShellState extends ConsumerState<HomeShell>
           children: [
             _HomeTabBar(
               index: _tab,
-              onChanged: (i) => setState(() => _tab = i),
+              onChanged: _setTab,
               onOpenSettings: _openSettings,
+              audioResume: audioResume,
+              onOpenAudioResume: audioResume == null
+                  ? null
+                  : () => _openAudioResume(audioResume),
             ),
             Expanded(
               child: IndexedStack(
@@ -254,10 +298,14 @@ class _HomeTabBar extends StatelessWidget {
   final int index;
   final ValueChanged<int> onChanged;
   final VoidCallback onOpenSettings;
+  final AudioResumeEntry? audioResume;
+  final VoidCallback? onOpenAudioResume;
   const _HomeTabBar({
     required this.index,
     required this.onChanged,
     required this.onOpenSettings,
+    required this.audioResume,
+    required this.onOpenAudioResume,
   });
 
   @override
@@ -285,6 +333,10 @@ class _HomeTabBar extends StatelessWidget {
                 selected: index == 1,
                 onTap: () => onChanged(1),
               ),
+              if (audioResume != null) ...[
+                const SizedBox(width: 6),
+                _ResumeButton(onTap: onOpenAudioResume!),
+              ],
             ],
           ),
           Positioned(
@@ -295,6 +347,32 @@ class _HomeTabBar extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ResumeButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const _ResumeButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: '继续收听有声',
+      child: Material(
+        color: kAccent.withValues(alpha: 0.09),
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: const SizedBox(
+            width: 30,
+            height: 30,
+            child: Icon(Icons.headphones_rounded, size: 18, color: kAccent),
+          ),
+        ),
       ),
     );
   }

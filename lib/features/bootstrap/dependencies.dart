@@ -20,6 +20,7 @@ import '../../music_sdk/sources/tx/tx_source.dart';
 import '../../music_sdk/sources/wy/wy_source.dart';
 import '../../music_sdk/types.dart';
 import '../audio/audio_book_player.dart';
+import '../audio/audio_cache_manager.dart';
 import '../audio/audio_providers.dart';
 import '../audio/audiobook_source.dart';
 import '../audio/ting39/ting39_client.dart';
@@ -49,6 +50,7 @@ class AppDependencies {
   final Ting55Source ting55Source;
   final AudiobookSources audiobookSources;
   final AudioBookPlayer audioBookPlayer;
+  final AudioCacheManager audioCache;
 
   AppDependencies({
     required this.dio,
@@ -63,6 +65,7 @@ class AppDependencies {
     required this.ting55Source,
     required this.audiobookSources,
     required this.audioBookPlayer,
+    required this.audioCache,
   });
 
   static Future<AppDependencies> create() async {
@@ -83,10 +86,13 @@ class AppDependencies {
     final sdk = MusicSdk(sources: sources, urlProvider: urlProvider);
 
     final db = await _openDatabase();
-    final downloadsDir =
-        Directory('${(await getApplicationSupportDirectory()).path}/downloads');
-    final proxyResolver =
-        ProxyPlayUrlResolver(sdk: sdk, urlProvider: urlProvider);
+    final downloadsDir = Directory(
+      '${(await getApplicationSupportDirectory()).path}/downloads',
+    );
+    final proxyResolver = ProxyPlayUrlResolver(
+      sdk: sdk,
+      urlProvider: urlProvider,
+    );
     final resolver = LocalFirstResolver(
       delegate: proxyResolver,
       dao: db.downloadDao,
@@ -127,9 +133,20 @@ class AppDependencies {
     final ting39Source = Ting39Source(Ting39Client(dio: dio));
     final ting55Source = Ting55Source(Ting55Client(dio: dio));
     final audiobookSources = AudiobookSources([ting39Source, ting55Source]);
+    final audioCacheDir = Directory(
+      '${(await getApplicationSupportDirectory()).path}/audio_cache',
+    );
+    final audioCache = AudioCacheManager(
+      dio: dio,
+      sources: audiobookSources,
+      dao: db.audioEpisodeCacheDao,
+      cacheDir: audioCacheDir,
+    );
     final audioBookPlayer = AudioBookPlayer(
       sources: audiobookSources,
-      dao: db.audioBookmarkDao,
+      bookmarkDao: db.audioBookmarkDao,
+      resumeDao: db.audioResumeDao,
+      cache: audioCache,
       prefs: prefs,
       onActivate: () async {
         await audioHandler.pause();
@@ -137,6 +154,7 @@ class AppDependencies {
       },
       onDeactivate: () => audioHandler.deactivateExternal(),
     );
+    await audioBookPlayer.restoreLastSession();
     audioHandler.attachExternalSource(audioBookPlayer);
     audioHandler.onWillPlay = () {
       audioBookPlayer.pause();
@@ -156,6 +174,7 @@ class AppDependencies {
       ting55Source: ting55Source,
       audiobookSources: audiobookSources,
       audioBookPlayer: audioBookPlayer,
+      audioCache: audioCache,
     );
   }
 
@@ -175,6 +194,10 @@ class AppDependencies {
     audiobookSourcesProvider.overrideWithValue(audiobookSources),
     audioBookPlayerProvider.overrideWithValue(audioBookPlayer),
     audioBookmarkDaoProvider.overrideWithValue(db.audioBookmarkDao),
+    audioResumeDaoProvider.overrideWithValue(db.audioResumeDao),
+    audioEpisodeCacheDaoProvider.overrideWithValue(db.audioEpisodeCacheDao),
+    audioCacheManagerProvider.overrideWithValue(audioCache),
+    sharedPreferencesProvider.overrideWithValue(prefs),
   ];
 }
 
@@ -192,11 +215,13 @@ final musicSdkProvider = Provider<MusicSdk>(
 );
 
 final searchHistoryDaoProvider = Provider<SearchHistoryDao>(
-  (ref) => throw UnimplementedError('searchHistoryDaoProvider must be overridden'),
+  (ref) =>
+      throw UnimplementedError('searchHistoryDaoProvider must be overridden'),
 );
 
 final modePreferencesProvider = Provider<PlaybackModePreferences>(
-  (ref) => throw UnimplementedError('modePreferencesProvider must be overridden'),
+  (ref) =>
+      throw UnimplementedError('modePreferencesProvider must be overridden'),
 );
 
 final playlistDaoProvider = Provider<PlaylistDao>(
@@ -204,7 +229,8 @@ final playlistDaoProvider = Provider<PlaylistDao>(
 );
 
 final recentPlayedDaoProvider = Provider<RecentPlayedDao>(
-  (ref) => throw UnimplementedError('recentPlayedDaoProvider must be overridden'),
+  (ref) =>
+      throw UnimplementedError('recentPlayedDaoProvider must be overridden'),
 );
 
 final downloadDaoProvider = Provider<DownloadDao>(
@@ -212,9 +238,15 @@ final downloadDaoProvider = Provider<DownloadDao>(
 );
 
 final downloadSchedulerProvider = Provider<DownloadScheduler>(
-  (ref) => throw UnimplementedError('downloadSchedulerProvider must be overridden'),
+  (ref) =>
+      throw UnimplementedError('downloadSchedulerProvider must be overridden'),
 );
 
 final cacheManagerProvider = Provider<CacheManager>(
   (ref) => throw UnimplementedError('cacheManagerProvider must be overridden'),
+);
+
+final sharedPreferencesProvider = Provider<SharedPreferences>(
+  (ref) =>
+      throw UnimplementedError('sharedPreferencesProvider must be overridden'),
 );

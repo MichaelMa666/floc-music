@@ -38,8 +38,9 @@ class Playlist extends Table {
 /// source-API changes without having to re-search.
 class PlaylistSong extends Table {
   IntColumn get id => integer().autoIncrement()();
-  IntColumn get playlistId =>
-      integer().customConstraint('NOT NULL REFERENCES playlist(id) ON DELETE CASCADE')();
+  IntColumn get playlistId => integer().customConstraint(
+    'NOT NULL REFERENCES playlist(id) ON DELETE CASCADE',
+  )();
   TextColumn get songKey => text()();
   TextColumn get songJson => text()();
   DateTimeColumn get addedAt => dateTime()();
@@ -111,6 +112,52 @@ class AudioBookmark extends Table {
   String get tableName => 'audio_bookmark';
 }
 
+/// The most recently played audiobook, independent from 收藏.
+///
+/// This is deliberately a single-row table (`id = 1`). Listening to a book
+/// must be resumable even when the user never added it to 收藏.
+class AudioResume extends Table {
+  IntColumn get id => integer().withDefault(const Constant(1))();
+  TextColumn get bookJson => text()();
+  IntColumn get totalEpisodes => integer().withDefault(const Constant(0))();
+  IntColumn get episodeIndex => integer()();
+  TextColumn get episodeCid => text()();
+  TextColumn get episodeTitle => text()();
+  IntColumn get positionMs => integer().withDefault(const Constant(0))();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  String get tableName => 'audio_resume';
+}
+
+/// Persisted audiobook episode metadata and optional downloaded audio file.
+/// Metadata is kept even while queued/failed so an offline player still knows
+/// which local episode comes next without refetching the remote directory.
+class AudioEpisodeCache extends Table {
+  TextColumn get cacheKey => text()();
+  TextColumn get bookKey => text()();
+  TextColumn get bookJson => text()();
+  IntColumn get episodeIndex => integer()();
+  TextColumn get episodeCid => text()();
+  TextColumn get episodeTitle => text()();
+  TextColumn get status => text()();
+  IntColumn get bytes => integer().withDefault(const Constant(0))();
+  IntColumn get totalBytes => integer().withDefault(const Constant(0))();
+  TextColumn get localPath => text().nullable()();
+  TextColumn get errorMessage => text().nullable()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get lastAccessedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {cacheKey};
+
+  @override
+  String get tableName => 'audio_episode_cache';
+}
+
 @DriftDatabase(
   tables: [
     SearchHistory,
@@ -119,6 +166,8 @@ class AudioBookmark extends Table {
     RecentPlayed,
     Download,
     AudioBookmark,
+    AudioResume,
+    AudioEpisodeCache,
   ],
   daos: [
     SearchHistoryDao,
@@ -126,13 +175,15 @@ class AudioBookmark extends Table {
     RecentPlayedDao,
     DownloadDao,
     AudioBookmarkDao,
+    AudioResumeDao,
+    AudioEpisodeCacheDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -165,6 +216,12 @@ class AppDatabase extends _$AppDatabase {
           "WHERE book_id NOT LIKE 'ting39\\_%' ESCAPE '\\'",
         );
       }
+      // v5 → v6: resume every played audiobook (not just 收藏) and persist
+      // episode metadata/audio files for offline playback.
+      if (from < 6) {
+        await m.createTable(audioResume);
+        await m.createTable(audioEpisodeCache);
+      }
     },
     beforeOpen: (details) async {
       // SQLite defaults FK-off per connection; we rely on ON DELETE CASCADE
@@ -179,7 +236,11 @@ class PlaylistEntry {
   final int rowId;
   final MusicInfo info;
   final DateTime addedAt;
-  const PlaylistEntry({required this.rowId, required this.info, required this.addedAt});
+  const PlaylistEntry({
+    required this.rowId,
+    required this.info,
+    required this.addedAt,
+  });
 }
 
 /// Same for recent-played.
@@ -187,7 +248,11 @@ class RecentEntry {
   final int rowId;
   final MusicInfo info;
   final DateTime lastPlayedAt;
-  const RecentEntry({required this.rowId, required this.info, required this.lastPlayedAt});
+  const RecentEntry({
+    required this.rowId,
+    required this.info,
+    required this.lastPlayedAt,
+  });
 }
 
 /// Snapshot of a download row with the song hydrated. UI layer maps these
@@ -261,10 +326,7 @@ class SearchHistoryDao extends DatabaseAccessor<AppDatabase>
     if (trimmed.isEmpty) return;
     final ts = now ?? DateTime.now();
     await into(searchHistory).insert(
-      SearchHistoryCompanion.insert(
-        keyword: trimmed,
-        lastUsedAt: ts,
-      ),
+      SearchHistoryCompanion.insert(keyword: trimmed, lastUsedAt: ts),
       onConflict: DoUpdate(
         (_) => SearchHistoryCompanion(lastUsedAt: Value(ts)),
         target: [searchHistory.keyword],
@@ -284,10 +346,11 @@ class SearchHistoryDao extends DatabaseAccessor<AppDatabase>
 
   /// One-shot read, same ordering as [watchRecent].
   Future<List<String>> listRecent() async {
-    final rows = await (select(searchHistory)
-          ..orderBy([(t) => OrderingTerm.desc(t.lastUsedAt)])
-          ..limit(maxEntries))
-        .get();
+    final rows =
+        await (select(searchHistory)
+              ..orderBy([(t) => OrderingTerm.desc(t.lastUsedAt)])
+              ..limit(maxEntries))
+            .get();
     return [for (final r in rows) r.keyword];
   }
 
@@ -302,15 +365,15 @@ class SearchHistoryDao extends DatabaseAccessor<AppDatabase>
   /// row we want to drop), then delete anything that old or older. Cheap and
   /// avoids loading every ID into memory.
   Future<void> _trimToCap() async {
-    final boundary = await (select(searchHistory)
-          ..orderBy([(t) => OrderingTerm.desc(t.lastUsedAt)])
-          ..limit(1, offset: maxEntries))
-        .getSingleOrNull();
+    final boundary =
+        await (select(searchHistory)
+              ..orderBy([(t) => OrderingTerm.desc(t.lastUsedAt)])
+              ..limit(1, offset: maxEntries))
+            .getSingleOrNull();
     if (boundary == null) return;
-    await (delete(searchHistory)
-          ..where(
-            (t) => t.lastUsedAt.isSmallerOrEqualValue(boundary.lastUsedAt),
-          ))
+    await (delete(searchHistory)..where(
+          (t) => t.lastUsedAt.isSmallerOrEqualValue(boundary.lastUsedAt),
+        ))
         .go();
   }
 }
@@ -326,22 +389,23 @@ class PlaylistDao extends DatabaseAccessor<AppDatabase>
 
   Future<PlaylistData> create(String name, {DateTime? now}) async {
     final created = now ?? DateTime.now();
-    final id = await into(playlist).insert(
-      PlaylistCompanion.insert(name: name.trim(), createdAt: created),
-    );
+    final id = await into(
+      playlist,
+    ).insert(PlaylistCompanion.insert(name: name.trim(), createdAt: created));
     return PlaylistData(id: id, name: name.trim(), createdAt: created);
   }
 
   Future<int> rename(int id, String newName) =>
-      (update(playlist)..where((t) => t.id.equals(id)))
-          .write(PlaylistCompanion(name: Value(newName.trim())));
+      (update(playlist)..where((t) => t.id.equals(id))).write(
+        PlaylistCompanion(name: Value(newName.trim())),
+      );
 
   Future<int> delete_(int id) =>
       (delete(playlist)..where((t) => t.id.equals(id))).go();
 
-  Stream<List<PlaylistData>> watchAll() => (select(playlist)
-        ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
-      .watch();
+  Stream<List<PlaylistData>> watchAll() => (select(
+    playlist,
+  )..orderBy([(t) => OrderingTerm.desc(t.createdAt)])).watch();
 
   Future<PlaylistData?> findById(int id) =>
       (select(playlist)..where((t) => t.id.equals(id))).getSingleOrNull();
@@ -361,9 +425,9 @@ class PlaylistDao extends DatabaseAccessor<AppDatabase>
   }
 
   Future<int> removeSong(int playlistId, String songKey) {
-    return (delete(playlistSong)
-          ..where((t) =>
-              t.playlistId.equals(playlistId) & t.songKey.equals(songKey)))
+    return (delete(playlistSong)..where(
+          (t) => t.playlistId.equals(playlistId) & t.songKey.equals(songKey),
+        ))
         .go();
   }
 
@@ -376,19 +440,20 @@ class PlaylistDao extends DatabaseAccessor<AppDatabase>
   }
 
   Future<List<PlaylistEntry>> listSongs(int playlistId) async {
-    final rows = await (select(playlistSong)
-          ..where((t) => t.playlistId.equals(playlistId))
-          ..orderBy([(t) => OrderingTerm.desc(t.addedAt)]))
-        .get();
+    final rows =
+        await (select(playlistSong)
+              ..where((t) => t.playlistId.equals(playlistId))
+              ..orderBy([(t) => OrderingTerm.desc(t.addedAt)]))
+            .get();
     return _decodeSongRows(rows);
   }
 
   /// Which playlists already contain [songKey]? Used by the "add to playlist"
   /// bottom sheet to show a checkbox state.
   Future<Set<int>> playlistsContaining(String songKey) async {
-    final rows = await (select(playlistSong)
-          ..where((t) => t.songKey.equals(songKey)))
-        .get();
+    final rows = await (select(
+      playlistSong,
+    )..where((t) => t.songKey.equals(songKey))).get();
     return rows.map((r) => r.playlistId).toSet();
   }
 
@@ -399,7 +464,9 @@ class PlaylistDao extends DatabaseAccessor<AppDatabase>
         out.add(
           PlaylistEntry(
             rowId: r.id,
-            info: musicInfoFromJson(jsonDecode(r.songJson) as Map<String, dynamic>),
+            info: musicInfoFromJson(
+              jsonDecode(r.songJson) as Map<String, dynamic>,
+            ),
             addedAt: r.addedAt,
           ),
         );
@@ -450,10 +517,11 @@ class RecentPlayedDao extends DatabaseAccessor<AppDatabase>
   }
 
   Future<List<RecentEntry>> listRecent({int limit = maxEntries}) async {
-    final rows = await (select(recentPlayed)
-          ..orderBy([(t) => OrderingTerm.desc(t.lastPlayedAt)])
-          ..limit(limit))
-        .get();
+    final rows =
+        await (select(recentPlayed)
+              ..orderBy([(t) => OrderingTerm.desc(t.lastPlayedAt)])
+              ..limit(limit))
+            .get();
     return _decode(rows);
   }
 
@@ -463,14 +531,15 @@ class RecentPlayedDao extends DatabaseAccessor<AppDatabase>
   Future<int> clear() => delete(recentPlayed).go();
 
   Future<void> _trimToCap() async {
-    final boundary = await (select(recentPlayed)
-          ..orderBy([(t) => OrderingTerm.desc(t.lastPlayedAt)])
-          ..limit(1, offset: maxEntries))
-        .getSingleOrNull();
+    final boundary =
+        await (select(recentPlayed)
+              ..orderBy([(t) => OrderingTerm.desc(t.lastPlayedAt)])
+              ..limit(1, offset: maxEntries))
+            .getSingleOrNull();
     if (boundary == null) return;
-    await (delete(recentPlayed)
-          ..where((t) =>
-              t.lastPlayedAt.isSmallerOrEqualValue(boundary.lastPlayedAt)))
+    await (delete(recentPlayed)..where(
+          (t) => t.lastPlayedAt.isSmallerOrEqualValue(boundary.lastPlayedAt),
+        ))
         .go();
   }
 
@@ -481,7 +550,9 @@ class RecentPlayedDao extends DatabaseAccessor<AppDatabase>
         out.add(
           RecentEntry(
             rowId: r.id,
-            info: musicInfoFromJson(jsonDecode(r.songJson) as Map<String, dynamic>),
+            info: musicInfoFromJson(
+              jsonDecode(r.songJson) as Map<String, dynamic>,
+            ),
             lastPlayedAt: r.lastPlayedAt,
           ),
         );
@@ -536,18 +607,21 @@ class DownloadDao extends DatabaseAccessor<AppDatabase>
         ),
       );
 
-  Future<void> markDone(String songKey, String localPath, int totalBytes,
-      {DateTime? now}) =>
-      (update(download)..where((t) => t.songKey.equals(songKey))).write(
-        DownloadCompanion(
-          status: Value(DownloadStatus.done.code),
-          localPath: Value(localPath),
-          bytes: Value(totalBytes),
-          totalBytes: Value(totalBytes),
-          completedAt: Value(now ?? DateTime.now()),
-          errorMessage: const Value(null),
-        ),
-      );
+  Future<void> markDone(
+    String songKey,
+    String localPath,
+    int totalBytes, {
+    DateTime? now,
+  }) => (update(download)..where((t) => t.songKey.equals(songKey))).write(
+    DownloadCompanion(
+      status: Value(DownloadStatus.done.code),
+      localPath: Value(localPath),
+      bytes: Value(totalBytes),
+      totalBytes: Value(totalBytes),
+      completedAt: Value(now ?? DateTime.now()),
+      errorMessage: const Value(null),
+    ),
+  );
 
   Future<void> markFailed(String songKey, String reason) =>
       (update(download)..where((t) => t.songKey.equals(songKey))).write(
@@ -562,8 +636,9 @@ class DownloadDao extends DatabaseAccessor<AppDatabase>
   }
 
   Future<DownloadEntry?> findBySongKey(String songKey) async {
-    final row = await (select(download)..where((t) => t.songKey.equals(songKey)))
-        .getSingleOrNull();
+    final row = await (select(
+      download,
+    )..where((t) => t.songKey.equals(songKey))).getSingleOrNull();
     return row == null ? null : _decodeRow(row);
   }
 
@@ -574,8 +649,7 @@ class DownloadDao extends DatabaseAccessor<AppDatabase>
   }
 
   Stream<List<DownloadEntry>> watchAll() {
-    return (select(download)
-          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+    return (select(download)..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
         .watch()
         .map((rows) => [for (final r in rows) _decodeRow(r)]);
   }
@@ -583,17 +657,18 @@ class DownloadDao extends DatabaseAccessor<AppDatabase>
   /// Sum of the totalBytes of done / downloading rows. Used by the settings
   /// page to display 缓存大小.
   Future<int> totalBytesCached() async {
-    final rows = await (select(download)
-          ..where((t) => t.status.equals(DownloadStatus.done.code)))
-        .get();
+    final rows = await (select(
+      download,
+    )..where((t) => t.status.equals(DownloadStatus.done.code))).get();
     return rows.fold<int>(0, (sum, r) => sum + (r.totalBytes));
   }
 
   Future<List<DownloadEntry>> listDone() async {
-    final rows = await (select(download)
-          ..where((t) => t.status.equals(DownloadStatus.done.code))
-          ..orderBy([(t) => OrderingTerm.desc(t.completedAt)]))
-        .get();
+    final rows =
+        await (select(download)
+              ..where((t) => t.status.equals(DownloadStatus.done.code))
+              ..orderBy([(t) => OrderingTerm.desc(t.completedAt)]))
+            .get();
     return [for (final r in rows) _decodeRow(r)];
   }
 
@@ -606,7 +681,9 @@ class DownloadDao extends DatabaseAccessor<AppDatabase>
   }
 
   DownloadEntry _decodeRow(DownloadData r) {
-    final info = musicInfoFromJson(jsonDecode(r.songJson) as Map<String, dynamic>);
+    final info = musicInfoFromJson(
+      jsonDecode(r.songJson) as Map<String, dynamic>,
+    );
     return DownloadEntry(
       rowId: r.id,
       info: info,
@@ -705,9 +782,9 @@ class AudioBookmarkDao extends DatabaseAccessor<AppDatabase>
   }
 
   Future<AudioBookmarkEntry?> findByBookId(String bookId) async {
-    final row = await (select(audioBookmark)
-          ..where((t) => t.bookId.equals(bookId)))
-        .getSingleOrNull();
+    final row = await (select(
+      audioBookmark,
+    )..where((t) => t.bookId.equals(bookId))).getSingleOrNull();
     return row == null ? null : _decode(row);
   }
 
@@ -719,16 +796,17 @@ class AudioBookmarkDao extends DatabaseAccessor<AppDatabase>
 
   /// All saved books, most-recently-played (or saved) first.
   Stream<List<AudioBookmarkEntry>> watchAll() {
-    return (select(audioBookmark)
-          ..orderBy([
-            (t) => OrderingTerm.desc(t.lastPlayedAt),
-            (t) => OrderingTerm.desc(t.savedAt),
-          ]))
+    return (select(audioBookmark)..orderBy([
+          (t) => OrderingTerm.desc(t.lastPlayedAt),
+          (t) => OrderingTerm.desc(t.savedAt),
+        ]))
         .watch()
-        .map((rows) => [
-              for (final r in rows)
-                if (_tryDecode(r) case final e?) e,
-            ]);
+        .map(
+          (rows) => [
+            for (final r in rows)
+              if (_tryDecode(r) case final e?) e,
+          ],
+        );
   }
 
   AudioBookmarkEntry? _tryDecode(AudioBookmarkData r) {
@@ -752,4 +830,269 @@ class AudioBookmarkDao extends DatabaseAccessor<AppDatabase>
       lastPlayedAt: r.lastPlayedAt,
     );
   }
+}
+
+class AudioResumeEntry {
+  final AudioBook book;
+  final int totalEpisodes;
+  final AudioEpisode episode;
+  final Duration position;
+  final DateTime updatedAt;
+
+  const AudioResumeEntry({
+    required this.book,
+    required this.totalEpisodes,
+    required this.episode,
+    required this.position,
+    required this.updatedAt,
+  });
+}
+
+@DriftAccessor(tables: [AudioResume])
+class AudioResumeDao extends DatabaseAccessor<AppDatabase>
+    with _$AudioResumeDaoMixin {
+  AudioResumeDao(super.db);
+
+  Future<void> save({
+    required AudioBook book,
+    required int totalEpisodes,
+    required AudioEpisode episode,
+    required Duration position,
+    DateTime? now,
+  }) {
+    return into(audioResume).insertOnConflictUpdate(
+      AudioResumeCompanion.insert(
+        id: const Value(1),
+        bookJson: jsonEncode(book.toJson()),
+        totalEpisodes: Value(totalEpisodes),
+        episodeIndex: episode.index,
+        episodeCid: episode.cid,
+        episodeTitle: episode.title,
+        positionMs: Value(position.inMilliseconds),
+        updatedAt: now ?? DateTime.now(),
+      ),
+    );
+  }
+
+  Future<AudioResumeEntry?> latest() async {
+    final row = await (select(
+      audioResume,
+    )..where((t) => t.id.equals(1))).getSingleOrNull();
+    return row == null ? null : _decode(row);
+  }
+
+  Stream<AudioResumeEntry?> watchLatest() {
+    return (select(audioResume)..where((t) => t.id.equals(1)))
+        .watchSingleOrNull()
+        .map((row) => row == null ? null : _decode(row));
+  }
+
+  AudioResumeEntry _decode(AudioResumeData row) => AudioResumeEntry(
+    book: AudioBook.fromJson(jsonDecode(row.bookJson) as Map<String, dynamic>),
+    totalEpisodes: row.totalEpisodes,
+    episode: AudioEpisode(
+      cid: row.episodeCid,
+      title: row.episodeTitle,
+      index: row.episodeIndex,
+    ),
+    position: Duration(milliseconds: row.positionMs),
+    updatedAt: row.updatedAt,
+  );
+}
+
+enum AudioCacheStatus { queued, downloading, done, failed }
+
+extension AudioCacheStatusX on AudioCacheStatus {
+  String get code => name;
+
+  static AudioCacheStatus fromCode(String value) =>
+      AudioCacheStatus.values.firstWhere(
+        (e) => e.name == value,
+        orElse: () => AudioCacheStatus.failed,
+      );
+}
+
+class AudioEpisodeCacheEntry {
+  final String cacheKey;
+  final AudioBook book;
+  final AudioEpisode episode;
+  final AudioCacheStatus status;
+  final int bytes;
+  final int totalBytes;
+  final String? localPath;
+  final String? errorMessage;
+  final DateTime updatedAt;
+  final DateTime lastAccessedAt;
+
+  const AudioEpisodeCacheEntry({
+    required this.cacheKey,
+    required this.book,
+    required this.episode,
+    required this.status,
+    required this.bytes,
+    required this.totalBytes,
+    required this.localPath,
+    required this.errorMessage,
+    required this.updatedAt,
+    required this.lastAccessedAt,
+  });
+}
+
+@DriftAccessor(tables: [AudioEpisodeCache])
+class AudioEpisodeCacheDao extends DatabaseAccessor<AppDatabase>
+    with _$AudioEpisodeCacheDaoMixin {
+  AudioEpisodeCacheDao(super.db);
+
+  static String key(String bookKey, String cid) => '$bookKey#$cid';
+
+  Future<AudioEpisodeCacheEntry?> find(String bookKey, String cid) async {
+    final row = await (select(
+      audioEpisodeCache,
+    )..where((t) => t.cacheKey.equals(key(bookKey, cid)))).getSingleOrNull();
+    return row == null ? null : _decode(row);
+  }
+
+  Future<AudioEpisodeCacheEntry?> findByIndex(String bookKey, int index) async {
+    final row =
+        await (select(audioEpisodeCache)
+              ..where(
+                (t) => t.bookKey.equals(bookKey) & t.episodeIndex.equals(index),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    return row == null ? null : _decode(row);
+  }
+
+  Future<void> enqueue(AudioBook book, AudioEpisode episode) async {
+    final now = DateTime.now();
+    await into(audioEpisodeCache).insert(
+      AudioEpisodeCacheCompanion.insert(
+        cacheKey: key(book.key, episode.cid),
+        bookKey: book.key,
+        bookJson: jsonEncode(book.toJson()),
+        episodeIndex: episode.index,
+        episodeCid: episode.cid,
+        episodeTitle: episode.title,
+        status: AudioCacheStatus.queued.code,
+        updatedAt: now,
+        lastAccessedAt: now,
+      ),
+      onConflict: DoUpdate(
+        (_) => AudioEpisodeCacheCompanion(
+          bookJson: Value(jsonEncode(book.toJson())),
+          episodeIndex: Value(episode.index),
+          episodeTitle: Value(episode.title),
+          status: Value(AudioCacheStatus.queued.code),
+          bytes: const Value(0),
+          totalBytes: const Value(0),
+          localPath: const Value(null),
+          errorMessage: const Value(null),
+          updatedAt: Value(now),
+          lastAccessedAt: Value(now),
+        ),
+        target: [audioEpisodeCache.cacheKey],
+      ),
+    );
+  }
+
+  Future<void> updateProgress(String cacheKey, int bytes, int totalBytes) {
+    return (update(
+      audioEpisodeCache,
+    )..where((t) => t.cacheKey.equals(cacheKey))).write(
+      AudioEpisodeCacheCompanion(
+        status: Value(AudioCacheStatus.downloading.code),
+        bytes: Value(bytes),
+        totalBytes: Value(totalBytes),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  Future<void> markDone(String cacheKey, String path, int bytes) {
+    final now = DateTime.now();
+    return (update(
+      audioEpisodeCache,
+    )..where((t) => t.cacheKey.equals(cacheKey))).write(
+      AudioEpisodeCacheCompanion(
+        status: Value(AudioCacheStatus.done.code),
+        bytes: Value(bytes),
+        totalBytes: Value(bytes),
+        localPath: Value(path),
+        errorMessage: const Value(null),
+        updatedAt: Value(now),
+        lastAccessedAt: Value(now),
+      ),
+    );
+  }
+
+  Future<void> markFailed(String cacheKey, String message) {
+    return (update(
+      audioEpisodeCache,
+    )..where((t) => t.cacheKey.equals(cacheKey))).write(
+      AudioEpisodeCacheCompanion(
+        status: Value(AudioCacheStatus.failed.code),
+        errorMessage: Value(message),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  Future<void> touch(String cacheKey) {
+    return (update(
+      audioEpisodeCache,
+    )..where((t) => t.cacheKey.equals(cacheKey))).write(
+      AudioEpisodeCacheCompanion(lastAccessedAt: Value(DateTime.now())),
+    );
+  }
+
+  Stream<List<AudioEpisodeCacheEntry>> watchBook(String bookKey) {
+    return (select(audioEpisodeCache)
+          ..where((t) => t.bookKey.equals(bookKey))
+          ..orderBy([(t) => OrderingTerm.asc(t.episodeIndex)]))
+        .watch()
+        .map((rows) => rows.map(_decode).toList(growable: false));
+  }
+
+  Future<List<AudioEpisodeCacheEntry>> listDone() async {
+    final rows =
+        await (select(audioEpisodeCache)
+              ..where((t) => t.status.equals(AudioCacheStatus.done.code))
+              ..orderBy([(t) => OrderingTerm.asc(t.lastAccessedAt)]))
+            .get();
+    return rows.map(_decode).toList(growable: false);
+  }
+
+  Future<int> totalBytesCached() async {
+    final sum = audioEpisodeCache.bytes.sum();
+    final query = selectOnly(audioEpisodeCache)
+      ..addColumns([sum])
+      ..where(audioEpisodeCache.status.equals(AudioCacheStatus.done.code));
+    return (await query.getSingle()).read(sum) ?? 0;
+  }
+
+  Future<void> remove(String cacheKey) => (delete(
+    audioEpisodeCache,
+  )..where((t) => t.cacheKey.equals(cacheKey))).go();
+
+  Future<void> clearRows() => delete(audioEpisodeCache).go();
+
+  AudioEpisodeCacheEntry _decode(AudioEpisodeCacheData row) =>
+      AudioEpisodeCacheEntry(
+        cacheKey: row.cacheKey,
+        book: AudioBook.fromJson(
+          jsonDecode(row.bookJson) as Map<String, dynamic>,
+        ),
+        episode: AudioEpisode(
+          cid: row.episodeCid,
+          title: row.episodeTitle,
+          index: row.episodeIndex,
+        ),
+        status: AudioCacheStatusX.fromCode(row.status),
+        bytes: row.bytes,
+        totalBytes: row.totalBytes,
+        localPath: row.localPath,
+        errorMessage: row.errorMessage,
+        updatedAt: row.updatedAt,
+        lastAccessedAt: row.lastAccessedAt,
+      );
 }

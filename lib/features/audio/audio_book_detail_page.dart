@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/storage/database.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/toast/floc_toast.dart';
 import 'audio_player_page.dart';
@@ -27,13 +28,13 @@ class _AudioBookDetailPageState extends ConsumerState<AudioBookDetailPage> {
   bool _loadingPage = false;
   bool _detailReady = false;
   String? _error;
+  bool _caching = false;
 
   int get _total => _book.totalEpisodes ?? 0;
   bool get _hasMore => _total == 0 || _episodes.length < _total;
 
   /// The source backing this book (ting39 / ting55).
-  AudiobookSource get _src =>
-      ref.read(audiobookSourcesProvider).forBook(_book);
+  AudiobookSource get _src => ref.read(audiobookSourcesProvider).forBook(_book);
 
   @override
   void initState() {
@@ -113,6 +114,28 @@ class _AudioBookDetailPageState extends ConsumerState<AudioBookDetailPage> {
     openAudioPlayerPage(context);
   }
 
+  Future<void> _cacheNext() async {
+    if (_caching || !_detailReady) return;
+    final now = ref.read(audioBookPlayerProvider).nowPlaying;
+    final start = now?.book.key == _book.key ? now!.index : 0;
+    setState(() => _caching = true);
+    final count = await ref
+        .read(audioCacheManagerProvider)
+        .cacheNext(
+          _book,
+          startIndex: start,
+          totalEpisodes: _total,
+          known: _episodes,
+        );
+    if (!mounted) return;
+    setState(() => _caching = false);
+    FlocToast.show(
+      context,
+      message: count > 0 ? '已缓存 $count 集，可离线播放' : '没有新增缓存',
+      icon: count > 0 ? Icons.offline_pin : Icons.info_outline,
+    );
+  }
+
   bool _onScroll(ScrollNotification n) {
     if (n.metrics.pixels >= n.metrics.maxScrollExtent - 240) {
       _loadMore();
@@ -124,6 +147,9 @@ class _AudioBookDetailPageState extends ConsumerState<AudioBookDetailPage> {
   Widget build(BuildContext context) {
     final saved =
         ref.watch(isAudioBookSavedProvider(_book.key)).valueOrNull ?? false;
+    final cacheEntries =
+        ref.watch(audioBookCacheProvider(_book.key)).valueOrNull ?? const [];
+    final cacheByCid = {for (final row in cacheEntries) row.episode.cid: row};
     return Scaffold(
       backgroundColor: kBg,
       appBar: AppBar(
@@ -145,14 +171,23 @@ class _AudioBookDetailPageState extends ConsumerState<AudioBookDetailPage> {
         onNotification: _onScroll,
         child: CustomScrollView(
           slivers: [
-            SliverToBoxAdapter(child: _header(saved)),
+            SliverToBoxAdapter(
+              child: _header(
+                saved,
+                cacheEntries
+                    .where((e) => e.status == AudioCacheStatus.done)
+                    .length,
+              ),
+            ),
             if (_error != null)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Center(
-                    child: Text('加载失败：$_error',
-                        style: const TextStyle(color: kDanger)),
+                    child: Text(
+                      '加载失败：$_error',
+                      style: const TextStyle(color: kDanger),
+                    ),
                   ),
                 ),
               ),
@@ -161,6 +196,7 @@ class _AudioBookDetailPageState extends ConsumerState<AudioBookDetailPage> {
               delegate: SliverChildBuilderDelegate(
                 (context, i) => _EpisodeRow(
                   title: _episodes[i].title,
+                  cache: cacheByCid[_episodes[i].cid],
                   onTap: () => _play(_episodes[i]),
                 ),
                 childCount: _episodes.length,
@@ -186,7 +222,7 @@ class _AudioBookDetailPageState extends ConsumerState<AudioBookDetailPage> {
     );
   }
 
-  Widget _header(bool saved) {
+  Widget _header(bool saved, int cachedCount) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
       child: Column(
@@ -203,16 +239,22 @@ class _AudioBookDetailPageState extends ConsumerState<AudioBookDetailPage> {
                   child: _book.cover == null || _book.cover!.isEmpty
                       ? Container(
                           color: kChipBg,
-                          child: const Icon(Icons.menu_book,
-                              size: 40, color: kTextTertiary),
+                          child: const Icon(
+                            Icons.menu_book,
+                            size: 40,
+                            color: kTextTertiary,
+                          ),
                         )
                       : Image.network(
                           _book.cover!,
                           fit: BoxFit.cover,
                           errorBuilder: (_, _, _) => Container(
                             color: kChipBg,
-                            child: const Icon(Icons.menu_book,
-                                size: 40, color: kTextTertiary),
+                            child: const Icon(
+                              Icons.menu_book,
+                              size: 40,
+                              color: kTextTertiary,
+                            ),
                           ),
                         ),
                 ),
@@ -256,9 +298,7 @@ class _AudioBookDetailPageState extends ConsumerState<AudioBookDetailPage> {
                         ),
                         const SizedBox(width: 10),
                         _PrimaryButton(
-                          icon: saved
-                              ? Icons.favorite
-                              : Icons.favorite_border,
+                          icon: saved ? Icons.favorite : Icons.favorite_border,
                           label: saved ? '已收藏' : '收藏',
                           filled: false,
                           onTap: _detailReady ? _toggleSave : null,
@@ -269,6 +309,27 @@ class _AudioBookDetailPageState extends ConsumerState<AudioBookDetailPage> {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _detailReady && !_caching ? _cacheNext : null,
+              icon: _caching
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.download_for_offline_outlined, size: 19),
+              label: Text(
+                _caching
+                    ? '正在缓存…'
+                    : cachedCount > 0
+                    ? '缓存后10集 · 已缓存 $cachedCount 集'
+                    : '缓存后10集',
+              ),
+            ),
           ),
           if (_book.intro != null && _book.intro!.isNotEmpty) ...[
             const SizedBox(height: 14),
@@ -319,8 +380,13 @@ class _AudioBookDetailPageState extends ConsumerState<AudioBookDetailPage> {
 
 class _EpisodeRow extends StatelessWidget {
   final String title;
+  final AudioEpisodeCacheEntry? cache;
   final VoidCallback onTap;
-  const _EpisodeRow({required this.title, required this.onTap});
+  const _EpisodeRow({
+    required this.title,
+    required this.cache,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -341,8 +407,21 @@ class _EpisodeRow extends StatelessWidget {
                 style: const TextStyle(fontSize: 15, color: kTextPrimary),
               ),
             ),
-            const Icon(Icons.play_circle_outline,
-                size: 22, color: kTextTertiary),
+            if (cache?.status == AudioCacheStatus.done)
+              const Icon(Icons.offline_pin, size: 20, color: kAccent)
+            else if (cache?.status == AudioCacheStatus.downloading ||
+                cache?.status == AudioCacheStatus.queued)
+              const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            else
+              const Icon(
+                Icons.play_circle_outline,
+                size: 22,
+                color: kTextTertiary,
+              ),
           ],
         ),
       ),
