@@ -6,7 +6,7 @@ import 'audiobook_models.dart';
 /// all their HTML/JSON parsing; the app only ever sees [AudioBook] /
 /// [AudioEpisode] and streamable URLs.
 abstract class AudiobookSource {
-  /// Stable id, matches [AudioBook.source] ('ting39' | 'ting55').
+  /// Stable id, matches [AudioBook.source] ('ting39' | 'ting55' | 'qtfm').
   String get sourceId;
 
   /// Episodes returned per directory page. Sources that list every episode on
