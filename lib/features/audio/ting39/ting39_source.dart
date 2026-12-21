@@ -88,13 +88,15 @@ class Ting39Source extends AudiobookSource {
     final name = _clean(
       RegExp(r'<h1[^>]*>([\s\S]*?)</h1>').firstMatch(html)?.group(1) ?? '',
     );
-    final cover = RegExp(
-      r'(/public/cover/[^"]+\.(?:jpg|jpeg|png|webp))',
-    ).firstMatch(html)?.group(1) ??
+    final cover =
+        RegExp(
+          r'(/public/cover/[^"]+\.(?:jpg|jpeg|png|webp))',
+        ).firstMatch(html)?.group(1) ??
         RegExp(r'data-original="([^"]+)"').firstMatch(html)?.group(1);
-    final dirPath = RegExp(
-      r'''href=["']([^"']*/bookdir/[^"']+)["']\s+class="dirurl"''',
-    ).firstMatch(html)?.group(1) ??
+    final dirPath =
+        RegExp(
+          r'''href=["']([^"']*/bookdir/[^"']+)["']\s+class="dirurl"''',
+        ).firstMatch(html)?.group(1) ??
         RegExp(r'''(/bookdir/[^"']+\.html)''').firstMatch(html)?.group(1);
     final intro = RegExp(
       r'class="book-des"[^>]*>([\s\S]*?)</div>',
@@ -183,6 +185,9 @@ class Ting39Source extends AudiobookSource {
         '$_base/player.html?nid=${iframe.group(1)}&cid=${iframe.group(2)}'
         '&site=${iframe.group(3)}';
     final playerHtml = await _client.getHtml(playerUrl, referer: episodeUrl);
+    if (_isAudioUnavailable(playerHtml)) {
+      throw const Ting39Exception('该集暂无可用音源', retryable: false);
+    }
     final audio = _evalPlayerAudioUrl(playerHtml);
     if (audio == null || !audio.startsWith('http')) {
       throw const Ting39Exception('解析音频地址失败');
@@ -194,35 +199,82 @@ class Ting39Source extends AudiobookSource {
   ///   `mp3: '' + url123 + '.m4a?sign=...'`
   /// where `url123 = 'https://.../abc'`. The site randomizes WHERE it splits
   /// the literal (sometimes a var holds the extension, sometimes the whole
-  /// path), so we resolve every `url*`/`murl*` var and then concatenate the
-  /// tokens of the `mp3:` expression — literals verbatim, identifiers by value.
+  /// path), so we resolve every string var and then concatenate the tokens of the
+  /// `mp3:` expression — literals verbatim, identifiers by value.
+  ///
+  /// The vars themselves may be concatenations too, e.g.
+  ///   `murl1 = '.mp3'; url1 = '' + murl1 + '?tid=..&sign=..';`
+  /// so each assignment's whole right-hand side is evaluated, in document
+  /// order (as JS would), against the vars resolved so far.
   static String? _evalPlayerAudioUrl(String html) {
+    const str = r'''(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')''';
+    const operand = '(?:$str|[A-Za-z_\$][\\w\$]*)';
     final vars = <String, String>{};
     for (final m in RegExp(
-      r"""(\bm?url\d+)\s*=\s*'([^']*)'""",
+      '\\b([A-Za-z_\$][\\w\$]*)\\s*=\\s*($operand(?:\\s*\\+\\s*$operand)*)'
+      r'(?=\s*;|[ \t]*\r?\n)',
     ).allMatches(html)) {
-      vars[m.group(1)!] = m.group(2)!;
+      vars[m.group(1)!] = _evalConcat(m.group(2)!, vars);
     }
-    final exprMatch = RegExp(r'mp3:\s*([^\n]+)').firstMatch(html);
+    final exprMatch = RegExp(
+      r'''\bmp3\s*:\s*([\s\S]*?)(?=,\s*[A-Za-z_$][\w$]*\s*:|}\s*[;,)])''',
+    ).firstMatch(html);
     if (exprMatch == null) return null;
-    var expr = exprMatch.group(1)!.trim();
-    // Trim a trailing comma if the object had more keys after mp3.
-    if (expr.endsWith(',')) expr = expr.substring(0, expr.length - 1);
+    final url = _decodeHtmlEntities(
+      _evalConcat(exprMatch.group(1)!.trim(), vars),
+    ).trim();
+    return url.isEmpty ? null : url;
+  }
 
+  /// Evaluate a JS `'lit' + ident + "lit"` concatenation: literals verbatim
+  /// (unescaped), identifiers by their value in [vars] (unknown → empty).
+  static String _evalConcat(String expr, Map<String, String> vars) {
     final buf = StringBuffer();
-    final tokenRe = RegExp(r"'([^']*)'|([A-Za-z_]\w+)");
+    final tokenRe = RegExp(
+      r'''(["'])((?:\\.|(?!\1)[\s\S])*)\1|([A-Za-z_$][\w$]*)''',
+    );
     for (final t in tokenRe.allMatches(expr)) {
-      final literal = t.group(1);
-      final ident = t.group(2);
+      final literal = t.group(2);
+      final ident = t.group(3);
       if (literal != null) {
-        buf.write(literal);
+        buf.write(_decodeJsString(literal));
       } else if (ident != null) {
         buf.write(vars[ident] ?? '');
       }
     }
-    final url = buf.toString();
-    return url.isEmpty ? null : url;
+    return buf.toString();
   }
+
+  static bool _isAudioUnavailable(String html) {
+    final text = _stripTags(html);
+    return text.contains('此音频不再提供在线播放') ||
+        text.contains('音频已下架') ||
+        text.contains('该音频不存在');
+  }
+
+  static String _decodeJsString(String value) {
+    return value.replaceAllMapped(
+      RegExp(r'''\\(?:u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|([\\/"'nrt]))'''),
+      (m) {
+        final hex = m.group(1) ?? m.group(2);
+        if (hex != null) return String.fromCharCode(int.parse(hex, radix: 16));
+        return switch (m.group(3)) {
+          'n' => '\n',
+          'r' => '\r',
+          't' => '\t',
+          final escaped? => escaped,
+          _ => '',
+        };
+      },
+    );
+  }
+
+  static String _decodeHtmlEntities(String value) => value
+      .replaceAll('&amp;', '&')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>');
 
   // ---- helpers --------------------------------------------------------------
 
@@ -235,8 +287,7 @@ class Ting39Source extends AudiobookSource {
   }
 
   /// Collapse whitespace and trim — page templates are full of newlines/tabs.
-  static String _clean(String s) =>
-      s.replaceAll(RegExp(r'\s+'), ' ').trim();
+  static String _clean(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
 
   static String _stripTags(String s) =>
       _clean(s.replaceAll(RegExp(r'<[^>]*>'), ''));

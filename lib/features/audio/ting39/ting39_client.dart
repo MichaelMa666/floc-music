@@ -30,11 +30,13 @@ class Ting39Client {
   /// name → value cookie store, shared across every request from this client.
   final Map<String, String> _cookies = {};
 
-  /// Desktop UA: the chapter-directory page only embeds the full episode list
-  /// for a desktop client; a mobile UA truncates it to the latest few.
-  static const String _ua =
-      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
-      '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+  /// Deliberately NOT a browser UA. ting39's Cloudflare WAF 403s ("Your
+  /// request was blocked.") any request whose UA claims to be a browser
+  /// (`Mozilla/...`) but whose TLS fingerprint is dart:io's, not a real
+  /// browser's. A plain non-browser UA passes, and is still served the
+  /// desktop page with the full chapter directory (a mobile *browser* UA
+  /// would truncate it to the latest few episodes).
+  static const String _ua = 'floc_music/1.0';
 
   /// Fetch [url], transparently solving the guard challenge. Returns the real
   /// page HTML. [referer] matters for the player iframe (it refuses to resolve
@@ -81,7 +83,22 @@ class Ting39Client {
         ),
       );
     } on DioException catch (e) {
-      throw Ting39Exception('网络错误: ${e.message}');
+      final code = e.response?.statusCode;
+      if (code == 503) {
+        throw const Ting39Exception('音源服务暂时不可用（503），请稍后重试', statusCode: 503);
+      }
+      if (code != null) {
+        throw Ting39Exception('音源请求失败（HTTP $code）', statusCode: code);
+      }
+      if (e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.sendTimeout ||
+          e.type == DioExceptionType.receiveTimeout) {
+        throw const Ting39Exception('连接音源超时，请稍后重试');
+      }
+      if (e.type == DioExceptionType.connectionError) {
+        throw const Ting39Exception('无法连接音源服务，请检查网络后重试');
+      }
+      throw const Ting39Exception('音源请求失败，请稍后重试');
     }
     _absorbSetCookie(resp);
     final code = resp.statusCode ?? 0;
@@ -129,5 +146,5 @@ class Ting39Client {
 }
 
 class Ting39Exception extends AudiobookException {
-  const Ting39Exception(super.message, {super.statusCode});
+  const Ting39Exception(super.message, {super.statusCode, super.retryable});
 }

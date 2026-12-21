@@ -121,6 +121,19 @@ class AudioCacheManager {
     return entry.localPath;
   }
 
+  /// Removes a cached episode that the platform audio decoder could not open.
+  ///
+  /// A completed download is not necessarily playable: an upstream CDN can
+  /// return an HTML challenge/error body with a successful HTTP status, and a
+  /// truncated file may still have reached the `done` state. Keeping that row
+  /// would make every player retry select the same bad local file forever.
+  Future<void> discard(AudioBook book, AudioEpisode episode) async {
+    final entry = await _dao.find(book.key, episode.cid);
+    if (entry == null) return;
+    await _deleteFile(entry.localPath);
+    await _dao.remove(entry.cacheKey);
+  }
+
   /// Explicitly cache one episode selected from the episode sheet.
   /// Returns true when the episode is available locally after the call.
   Future<bool> cacheEpisode(AudioBook book, AudioEpisode episode) async {
@@ -183,6 +196,7 @@ class AudioCacheManager {
           _dao.updateProgress(cacheKey, received, total);
         },
       );
+      await _validateDownloadedFile(tempPath);
       final finalPath = await _finishFile(tempPath, base, ext);
       final bytes = await File(finalPath).length();
       await _dao.markDone(cacheKey, finalPath, bytes);
@@ -242,6 +256,35 @@ class AudioCacheManager {
     if (await old.exists()) await old.delete();
     await file.rename(finalPath);
     return finalPath;
+  }
+
+  Future<void> _validateDownloadedFile(String path) async {
+    final file = File(path);
+    final length = await file.length();
+    if (length == 0) {
+      throw const FormatException('下载的音频文件为空');
+    }
+
+    // CDN error/challenge pages are occasionally returned with HTTP 200.
+    // Reject the unmistakable text payloads here instead of recording them as
+    // playable audio. Do not require known audio magic: valid MP3/AAC streams
+    // can begin with tags or container data we do not recognise yet.
+    final handle = await file.open();
+    Uint8List head;
+    try {
+      head = await handle.read(length < 256 ? length : 256);
+    } finally {
+      await handle.close();
+    }
+    final prefix = String.fromCharCodes(head).trimLeft().toLowerCase();
+    if (prefix.startsWith('<!doctype html') ||
+        prefix.startsWith('<html') ||
+        prefix.startsWith('<?xml') ||
+        prefix.startsWith('{"') ||
+        prefix.startsWith('{\n') ||
+        prefix.startsWith('[{')) {
+      throw const FormatException('下载地址返回的不是音频内容');
+    }
   }
 
   String? _extensionFromUrl(String url) {

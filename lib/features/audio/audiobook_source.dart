@@ -40,8 +40,8 @@ abstract class AudiobookSource {
 /// Injected as a singleton; the player and pages route by [AudioBook.source].
 class AudiobookSources {
   AudiobookSources(List<AudiobookSource> sources)
-      : all = List.unmodifiable(sources),
-        _byId = {for (final s in sources) s.sourceId: s};
+    : all = List.unmodifiable(sources),
+      _byId = {for (final s in sources) s.sourceId: s};
 
   /// All sources, in the order search results interleave.
   final List<AudiobookSource> all;
@@ -59,7 +59,17 @@ class AudiobookSources {
 class AudiobookException implements Exception {
   final String message;
   final int? statusCode;
-  const AudiobookException(this.message, {this.statusCode});
+
+  /// Whether retrying the same operation may recover (for example, after a
+  /// transient network or anti-bot failure). A source can mark a definitive
+  /// response such as "this episode is no longer available" as non-retryable.
+  final bool retryable;
+
+  const AudiobookException(
+    this.message, {
+    this.statusCode,
+    this.retryable = true,
+  });
   @override
   String toString() => '$runtimeType: $message';
 }

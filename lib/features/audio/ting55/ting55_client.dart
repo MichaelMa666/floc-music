@@ -15,7 +15,7 @@ import '../audiobook_source.dart';
 /// for the `/nlinka` endpoint that hands back the signed audio URL.
 class Ting55Client {
   Ting55Client({required Dio dio, this.baseUrl = 'https://ting55.com'})
-      : _dio = dio;
+    : _dio = dio;
 
   final Dio _dio;
   final String baseUrl;
@@ -97,9 +97,32 @@ class Ting55Client {
         }
       }
     }
-    throw Ting55Exception(
-      '网络错误: ${lastError is DioException ? lastError.message : lastError}',
-    );
+    if (lastError is DioException) {
+      throw _networkException(lastError);
+    }
+    throw Ting55Exception('音源请求失败，请稍后重试');
+  }
+
+  Ting55Exception _networkException(DioException error) {
+    final code = error.response?.statusCode;
+    if (code == 503) {
+      return const Ting55Exception('音源服务暂时不可用（503），请稍后重试', statusCode: 503);
+    }
+    if (code != null && code >= 500) {
+      return Ting55Exception('音源服务异常（$code），请稍后重试', statusCode: code);
+    }
+    if (error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.sendTimeout ||
+        error.type == DioExceptionType.receiveTimeout) {
+      return const Ting55Exception('连接音源超时，请稍后重试');
+    }
+    if (error.type == DioExceptionType.connectionError) {
+      return const Ting55Exception('无法连接音源服务，请检查网络后重试');
+    }
+    if (code != null) {
+      return Ting55Exception('音源请求失败（HTTP $code）', statusCode: code);
+    }
+    return const Ting55Exception('音源请求失败，请稍后重试');
   }
 
   void _check(Response resp) {

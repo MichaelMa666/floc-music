@@ -530,13 +530,21 @@ class AudioBookPlayer implements MediaSessionSource {
     // Which phase the latest attempt died in — so the surfaced error tells us
     // (and the user) whether resolution or audio-loading is the culprit.
     var lastPhase = 'resolve';
+    // If the decoder rejects a cached file, never select it again during this
+    // play operation. Otherwise all retries reopen the same bad file and the
+    // online source is never attempted.
+    var ignoreLocalCache = false;
     for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+      var usingLocalCache = false;
       try {
         lastPhase = 'resolve';
         final episode = _current!;
-        final localPath = await _cache.localPath(book, episode);
+        final localPath = ignoreLocalCache
+            ? null
+            : await _cache.localPath(book, episode);
         final Uri uri;
         if (localPath != null) {
+          usingLocalCache = true;
           _setStatus('读取本地缓存…');
           uri = Uri.file(localPath);
         } else {
@@ -583,6 +591,20 @@ class AudioBookPlayer implements MediaSessionSource {
       } catch (e) {
         if (token != _resolveToken) return;
         lastError = e;
+        if (usingLocalCache) {
+          // The cache cannot help this playback anymore. Remove it so future
+          // plays and this operation's next attempt resolve a fresh URL.
+          ignoreLocalCache = true;
+          try {
+            await _cache.discard(book, _current!);
+          } catch (_) {
+            // Cleanup is best-effort; ignoreLocalCache still guarantees the
+            // current retry proceeds via the network.
+          }
+          lastPhase = 'resolve';
+          _setStatus('本地缓存不可用，切换在线音源…');
+        }
+        if (e is AudiobookException && !e.retryable) break;
         if (attempt < maxAttempts) {
           await Future.delayed(Duration(milliseconds: 700 * attempt));
           if (token != _resolveToken) return;
