@@ -84,7 +84,10 @@ final audioSearchProvider = FutureProvider.family<List<AudioBook>, String>((
 ) async {
   final kw = keyword.trim();
   if (kw.isEmpty) return const [];
-  final sources = ref.watch(audiobookSourcesProvider).all;
+  final sources = ref
+      .watch(audiobookSourcesProvider)
+      .all
+      .where((s) => s.includeInSearch);
   final settled = await Future.wait([
     for (final s in sources)
       s

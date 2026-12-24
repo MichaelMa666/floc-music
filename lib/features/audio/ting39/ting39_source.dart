@@ -18,6 +18,12 @@ class Ting39Source extends AudiobookSource {
   @override
   String get sourceId => 'ting39';
 
+  /// Excluded from 有声 search: ting39 throttles search to once per 30s, which
+  /// made aggregate search feel broken. Still registered so books saved from
+  /// ting39 keep opening and playing.
+  @override
+  bool get includeInSearch => false;
+
   /// ting39 needs a fresh per-session directory token before paging episodes.
   @override
   bool get needsDirToken => true;
@@ -31,7 +37,12 @@ class Ting39Source extends AudiobookSource {
     final kw = keyword.trim();
     if (kw.isEmpty) return const [];
     final url = '$_base/search.html?searchword=${Uri.encodeQueryComponent(kw)}';
-    final html = await _client.getHtml(url);
+    final html = await _client.getHtml(url, sessionless: true);
+    // Throttle page ("您在 30 秒内只能进行一次搜索") parses as zero hits —
+    // surface it instead of silently reporting "no results".
+    if (html.contains('秒内只能进行一次搜索')) {
+      throw const Ting39Exception('搜索太频繁，请稍后再试');
+    }
     return _parseSearch(html);
   }
 
@@ -248,6 +259,7 @@ class Ting39Source extends AudiobookSource {
   static bool _isAudioUnavailable(String html) {
     final text = _stripTags(html);
     return text.contains('此音频不再提供在线播放') ||
+        text.contains('不提供在线播放') ||
         text.contains('音频已下架') ||
         text.contains('该音频不存在');
   }

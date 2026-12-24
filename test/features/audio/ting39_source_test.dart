@@ -98,4 +98,43 @@ void main() {
       expect(requests, hasLength(2));
     });
   });
+  group('Ting39Source.search', () {
+    test(
+      'does not reuse the PHP session (ting39 throttles per session)',
+      () async {
+        final cookies = <String?>[];
+        final dio = fakeDio((o) {
+          cookies.add(o.headers['Cookie'] as String?);
+          return FakeHttpResponse(
+            statusCode: 200,
+            body: '<ul class="list-works"></ul>',
+            headers: {
+              'content-type': ['text/html'],
+              'set-cookie': ['PHPSESSID=abc; path=/'],
+            },
+          );
+        });
+        final source = Ting39Source(Ting39Client(dio: dio));
+        await source.search('一');
+        await source.search('二');
+        expect(
+          cookies.whereType<String>().where((c) => c.contains('PHPSESSID')),
+          isEmpty,
+        );
+      },
+    );
+
+    test(
+      'surfaces the throttle page instead of returning no results',
+      () async {
+        final source = Ting39Source(
+          Ting39Client(dio: fakeDio((o) => '抱歉，您在 30 秒内只能进行一次搜索。')),
+        );
+        await expectLater(
+          source.search('仙逆'),
+          throwsA(isA<AudiobookException>()),
+        );
+      },
+    );
+  });
 }

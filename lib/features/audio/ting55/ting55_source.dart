@@ -170,12 +170,12 @@ class Ting55Source extends AudiobookSource {
     if (picked.isEmpty || !picked.startsWith('http')) {
       throw const Ting55Exception('未获取到音频地址（可能为收费章节）');
     }
+    await _client.ensureAudioAvailable(picked);
     return picked;
   }
 
-  static String? _meta(String html, String name) => RegExp(
-        'name="$name"\\s+content="([^"]*)"',
-      ).firstMatch(html)?.group(1);
+  static String? _meta(String html, String name) =>
+      RegExp('name="$name"\\s+content="([^"]*)"').firstMatch(html)?.group(1);
 
   // ---- helpers --------------------------------------------------------------
 

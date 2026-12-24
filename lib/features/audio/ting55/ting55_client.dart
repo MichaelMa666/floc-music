@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -83,6 +84,43 @@ class Ting55Client {
     });
   }
 
+  /// Fetch the first byte of a resolved audio [url] to tell a dead link apart
+  /// from a slow or incompatible stream. Many older ting55 books point at
+  /// kaolafm object-storage files that have since been deleted (404
+  /// NoSuchKey), which the player would otherwise report as a vague load
+  /// failure after several retries. Only a definite "gone" answer throws;
+  /// network trouble while probing is ignored so playback still gets a try.
+  Future<void> ensureAudioAvailable(String url) async {
+    final Response<dynamic> resp;
+    try {
+      resp = await _dio.get<dynamic>(
+        url,
+        options: Options(
+          responseType: ResponseType.stream,
+          receiveTimeout: const Duration(seconds: 10),
+          validateStatus: (_) => true,
+          headers: {'User-Agent': _ua, 'Range': 'bytes=0-0'},
+        ),
+      );
+    } on DioException {
+      return;
+    }
+    final body = resp.data;
+    if (body is ResponseBody) {
+      // Drop the stream; only the status matters.
+      unawaited(body.stream.drain<void>().catchError((_) {}));
+    }
+    final code = resp.statusCode ?? 0;
+    final storageGone = code == 403 && resp.headers.value('x-oss-ec') != null;
+    if (code == 404 || code == 410 || storageGone) {
+      throw Ting55Exception(
+        '该集音频在恋听网已失效，请换个源搜索',
+        statusCode: code,
+        retryable: false,
+      );
+    }
+  }
+
   Future<T> _withRetry<T>(Future<T> Function() run) async {
     Object? lastError;
     for (var attempt = 1; attempt <= _maxAttempts; attempt++) {
@@ -132,5 +170,5 @@ class Ting55Client {
 }
 
 class Ting55Exception extends AudiobookException {
-  const Ting55Exception(super.message, {super.statusCode});
+  const Ting55Exception(super.message, {super.statusCode, super.retryable});
 }

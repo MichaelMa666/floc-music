@@ -6,12 +6,18 @@ import 'audiobook_models.dart';
 /// all their HTML/JSON parsing; the app only ever sees [AudioBook] /
 /// [AudioEpisode] and streamable URLs.
 abstract class AudiobookSource {
-  /// Stable id, matches [AudioBook.source] ('ting39' | 'ting55' | 'qtfm').
+  /// Stable id, matches [AudioBook.source] ('ting39' | 'ting55' | 'qtfm' |
+  /// 'yuetingba').
   String get sourceId;
 
   /// Episodes returned per directory page. Sources that list every episode on
   /// one page use a large sentinel so [pageForIndex] always resolves to 1.
   int get episodesPerPage;
+
+  /// Whether keyword search should query this source. A source can be kept
+  /// registered for already-saved books (bookmarks/resume keep playing) while
+  /// being excluded from new searches.
+  bool get includeInSearch => true;
 
   /// Whether this source needs a per-session directory token refreshed before
   /// paging episodes (ting39's rotating dirPath). Most sources don't.
