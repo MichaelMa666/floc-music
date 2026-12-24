@@ -59,11 +59,14 @@ fi
 
 if $DO_UNIVERSAL; then
   echo "==> flutter build apk --release（通用包，全架构）"
-  flutter build apk --release
+  # 工具链版本已固定并通过实测；跳过 Flutter 每次重复打印的“未来弃用”提示。
+  flutter build apk --release --android-skip-build-dependency-validation
   ABI_SUFFIX="universal"
 else
   echo "==> flutter build apk --release --target-platform android-arm64（仅 arm64）"
-  flutter build apk --release --target-platform android-arm64
+  # 工具链版本已固定并通过实测；跳过 Flutter 每次重复打印的“未来弃用”提示。
+  flutter build apk --release --target-platform android-arm64 \
+    --android-skip-build-dependency-validation
   ABI_SUFFIX="arm64"
 fi
 

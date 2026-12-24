@@ -10,17 +10,13 @@ android {
     // mobile_scanner (扫一扫) requires compileSdk 36; SDKs are backward
     // compatible so this is safe for the other plugins pinned to 35.
     compileSdk = 36
-    // audio_service / just_audio / sqlite3_flutter_libs etc. all require
-    // NDK 27+. Pin explicitly so Gradle doesn't pick the older default.
-    ndkVersion = "27.0.12077973"
+    // Keep the highest NDK required by the Android plugins; NDK releases are
+    // backward compatible with plugins that require an older revision.
+    ndkVersion = "28.2.13676358"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
-    }
-
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
     }
 
     defaultConfig {
@@ -62,6 +58,12 @@ android {
             // you just reinstall the APK (uninstall first).
             signingConfig = signingConfigs.getByName("debug")
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
     }
 }
 
