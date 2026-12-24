@@ -66,6 +66,18 @@ final audioBookCacheProvider =
       return ref.watch(audioEpisodeCacheDaoProvider).watchBook(bookKey);
     });
 
+/// Is this book (by [AudioBook.key]) being downloaded right now?
+final audioBookCachingProvider = Provider.autoDispose.family<bool, String>((
+  ref,
+  bookKey,
+) {
+  final active = ref.watch(audioCacheManagerProvider).activeBooks;
+  void onChange() => ref.invalidateSelf();
+  active.addListener(onChange);
+  ref.onDispose(() => active.removeListener(onChange));
+  return active.value.contains(bookKey);
+});
+
 /// Is a given book (by [AudioBook.key]) in 收藏?
 final isAudioBookSavedProvider = StreamProvider.family<bool, String>((
   ref,

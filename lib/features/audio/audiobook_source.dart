@@ -6,8 +6,8 @@ import 'audiobook_models.dart';
 /// all their HTML/JSON parsing; the app only ever sees [AudioBook] /
 /// [AudioEpisode] and streamable URLs.
 abstract class AudiobookSource {
-  /// Stable id, matches [AudioBook.source] ('ting39' | 'ting55' | 'qtfm' |
-  /// 'yuetingba').
+  /// Stable id, matches [AudioBook.source] ('ting39' | 'bili' | 'ting55' |
+  /// 'qtfm').
   String get sourceId;
 
   /// Episodes returned per directory page. Sources that list every episode on
@@ -22,6 +22,9 @@ abstract class AudiobookSource {
   /// Whether this source needs a per-session directory token refreshed before
   /// paging episodes (ting39's rotating dirPath). Most sources don't.
   bool get needsDirToken => false;
+
+  /// Headers the audio CDN requires when downloading [resolveAudioUrl].
+  Map<String, String>? get downloadHeaders => null;
 
   /// Which 1-based directory page holds the episode at global [index].
   int pageForIndex(int index) => (index ~/ episodesPerPage) + 1;
@@ -40,6 +43,11 @@ abstract class AudiobookSource {
   /// Resolve the streamable audio URL for [bookId]/[cid]. The returned URL is
   /// typically a time-limited signed CDN link that can expire mid-play.
   Future<String> resolveAudioUrl(String bookId, String cid);
+
+  /// The URL to hand to the player. Same as [resolveAudioUrl] unless the
+  /// source's files need adapting before the platform player can stream them.
+  Future<String> resolvePlaybackUrl(String bookId, String cid) =>
+      resolveAudioUrl(bookId, cid);
 }
 
 /// Registry of the available audiobook sources, keyed by [AudiobookSource.sourceId].

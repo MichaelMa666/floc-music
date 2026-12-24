@@ -422,11 +422,7 @@ class _EpisodeSheet extends ConsumerWidget {
     final cacheByCid = {
       for (final entry in cacheEntries) entry.episode.cid: entry,
     };
-    final caching = cacheEntries.any(
-      (entry) =>
-          entry.status == AudioCacheStatus.queued ||
-          entry.status == AudioCacheStatus.downloading,
-    );
+    final caching = ref.watch(audioBookCachingProvider(now.book.key));
     return DraggableScrollableSheet(
       initialChildSize: 0.7,
       minChildSize: 0.4,
@@ -476,7 +472,9 @@ class _EpisodeSheet extends ConsumerWidget {
                     const Spacer(),
                     TextButton.icon(
                       onPressed: caching
-                          ? null
+                          ? () => ref
+                                .read(audioCacheManagerProvider)
+                                .cancel(now.book.key)
                           : () => _cacheEpisodes(context, ref, now),
                       icon: caching
                           ? const SizedBox(
@@ -488,7 +486,7 @@ class _EpisodeSheet extends ConsumerWidget {
                               Icons.download_for_offline_outlined,
                               size: 18,
                             ),
-                      label: Text(caching ? '缓存中' : '缓存后10集'),
+                      label: Text(caching ? '停止缓存' : '缓存后10集'),
                     ),
                   ],
                 ),

@@ -124,6 +124,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     : _TrailingText(_fmtBytes(_audioCacheBytes)),
               ),
               _Row(
+                label: '自动缓存后10集（仅 Wi-Fi）',
+                trailing: Switch.adaptive(
+                  value: ref.read(audioBookPlayerProvider).autoCache,
+                  onChanged: (on) async {
+                    await ref.read(audioBookPlayerProvider).setAutoCache(on);
+                    if (mounted) setState(() {});
+                  },
+                ),
+              ),
+              _Row(
                 label: '清除音乐缓存',
                 destructive: true,
                 trailing: const _Chevron(),

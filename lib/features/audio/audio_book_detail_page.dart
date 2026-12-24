@@ -28,7 +28,6 @@ class _AudioBookDetailPageState extends ConsumerState<AudioBookDetailPage> {
   bool _loadingPage = false;
   bool _detailReady = false;
   String? _error;
-  bool _caching = false;
 
   int get _total => _book.totalEpisodes ?? 0;
   bool get _hasMore => _total == 0 || _episodes.length < _total;
@@ -115,10 +114,9 @@ class _AudioBookDetailPageState extends ConsumerState<AudioBookDetailPage> {
   }
 
   Future<void> _cacheNext() async {
-    if (_caching || !_detailReady) return;
+    if (!_detailReady) return;
     final now = ref.read(audioBookPlayerProvider).nowPlaying;
     final start = now?.book.key == _book.key ? now!.index : 0;
-    setState(() => _caching = true);
     final count = await ref
         .read(audioCacheManagerProvider)
         .cacheNext(
@@ -128,7 +126,6 @@ class _AudioBookDetailPageState extends ConsumerState<AudioBookDetailPage> {
           known: _episodes,
         );
     if (!mounted) return;
-    setState(() => _caching = false);
     FlocToast.show(
       context,
       message: count > 0 ? '已缓存 $count 集，可离线播放' : '没有新增缓存',
@@ -150,6 +147,7 @@ class _AudioBookDetailPageState extends ConsumerState<AudioBookDetailPage> {
     final cacheEntries =
         ref.watch(audioBookCacheProvider(_book.key)).valueOrNull ?? const [];
     final cacheByCid = {for (final row in cacheEntries) row.episode.cid: row};
+    final caching = ref.watch(audioBookCachingProvider(_book.key));
     return Scaffold(
       backgroundColor: kBg,
       appBar: AppBar(
@@ -174,6 +172,7 @@ class _AudioBookDetailPageState extends ConsumerState<AudioBookDetailPage> {
             SliverToBoxAdapter(
               child: _header(
                 saved,
+                caching,
                 cacheEntries
                     .where((e) => e.status == AudioCacheStatus.done)
                     .length,
@@ -222,7 +221,7 @@ class _AudioBookDetailPageState extends ConsumerState<AudioBookDetailPage> {
     );
   }
 
-  Widget _header(bool saved, int cachedCount) {
+  Widget _header(bool saved, bool caching, int cachedCount) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
       child: Column(
@@ -314,8 +313,10 @@ class _AudioBookDetailPageState extends ConsumerState<AudioBookDetailPage> {
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
-              onPressed: _detailReady && !_caching ? _cacheNext : null,
-              icon: _caching
+              onPressed: caching
+                  ? () => ref.read(audioCacheManagerProvider).cancel(_book.key)
+                  : (_detailReady ? _cacheNext : null),
+              icon: caching
                   ? const SizedBox(
                       width: 16,
                       height: 16,
@@ -323,8 +324,8 @@ class _AudioBookDetailPageState extends ConsumerState<AudioBookDetailPage> {
                     )
                   : const Icon(Icons.download_for_offline_outlined, size: 19),
               label: Text(
-                _caching
-                    ? '正在缓存…'
+                caching
+                    ? '正在缓存，点此停止'
                     : cachedCount > 0
                     ? '缓存后10集 · 已缓存 $cachedCount 集'
                     : '缓存后10集',

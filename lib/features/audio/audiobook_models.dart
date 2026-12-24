@@ -14,9 +14,9 @@ class AudioBook {
   final String id;
   final String name;
 
-  /// Which source this book came from ('ting39' | 'ting55' | 'qtfm' |
-  /// 'yuetingba'). Defaults to 'ting39' so bookmarks saved before
-  /// multi-source support decode correctly.
+  /// Which source this book came from ('ting39' | 'bili' | 'ting55' |
+  /// 'qtfm'). Defaults to 'ting39' so bookmarks saved before multi-source
+  /// support decode correctly.
   final String source;
 
   final String? author;
@@ -55,10 +55,10 @@ class AudioBook {
         return '恋听';
       case 'ting39':
         return '听书';
+      case 'bili':
+        return 'B站';
       case 'qtfm':
         return '蜻蜓';
-      case 'yuetingba':
-        return '悦听';
       default:
         return source;
     }

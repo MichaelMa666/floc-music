@@ -1045,6 +1045,24 @@ class AudioEpisodeCacheDao extends DatabaseAccessor<AppDatabase>
     );
   }
 
+  /// Rows left queued/downloading by a previous run (app killed mid-download)
+  /// have nothing working on them anymore; mark them failed so the UI offers a
+  /// retry instead of an endless spinner.
+  Future<void> failInterrupted() {
+    return (update(audioEpisodeCache)..where(
+          (t) => t.status.isIn([
+            AudioCacheStatus.queued.code,
+            AudioCacheStatus.downloading.code,
+          ]),
+        ))
+        .write(
+          AudioEpisodeCacheCompanion(
+            status: Value(AudioCacheStatus.failed.code),
+            errorMessage: const Value('下载被中断'),
+          ),
+        );
+  }
+
   Stream<List<AudioEpisodeCacheEntry>> watchBook(String bookKey) {
     return (select(audioEpisodeCache)
           ..where((t) => t.bookKey.equals(bookKey))

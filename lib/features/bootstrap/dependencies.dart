@@ -23,12 +23,13 @@ import '../audio/audio_book_player.dart';
 import '../audio/audio_cache_manager.dart';
 import '../audio/audio_providers.dart';
 import '../audio/audiobook_source.dart';
+import '../audio/bili/bili_client.dart';
+import '../audio/bili/bili_source.dart';
+import '../audio/bili/bili_stream_server.dart';
 import '../audio/ting39/ting39_client.dart';
 import '../audio/ting39/ting39_source.dart';
 import '../audio/qtfm/qtfm_client.dart';
 import '../audio/qtfm/qtfm_source.dart';
-import '../audio/yuetingba/yuetingba_client.dart';
-import '../audio/yuetingba/yuetingba_source.dart';
 import '../audio/ting55/ting55_client.dart';
 import '../audio/ting55/ting55_source.dart';
 import '../download/cache_manager.dart';
@@ -133,23 +134,26 @@ class AppDependencies {
     // wakelock in the background. On activation it pauses the music player and
     // asks the handler to mirror it; the music handler symmetrically takes the
     // session back (and pauses the audiobook) when it starts playing.
-    // Order here is the search interleave order (ting55, qtfm, then
-    // yuetingba). ting39
-    // stays registered only so saved ting39 books keep playing; it opts out of
+    // Order here is the search interleave order (bili, ting55, then qtfm).
+    // ting39 stays registered only so saved ting39 books keep playing; it opts out of
     // search (see Ting39Source.includeInSearch).
     final ting39Source = Ting39Source(Ting39Client(dio: dio));
+    final biliSource = BiliSource(
+      BiliClient(dio: dio),
+      BiliStreamServer(dio: dio),
+    );
     final ting55Source = Ting55Source(Ting55Client(dio: dio));
     final qtfmSource = QtfmSource(QtfmClient(dio: dio));
-    final yuetingbaSource = YuetingbaSource(YuetingbaClient(dio: dio));
     final audiobookSources = AudiobookSources([
       ting39Source,
+      biliSource,
       ting55Source,
       qtfmSource,
-      yuetingbaSource,
     ]);
     final audioCacheDir = Directory(
       '${(await getApplicationSupportDirectory()).path}/audio_cache',
     );
+    await db.audioEpisodeCacheDao.failInterrupted();
     final audioCache = AudioCacheManager(
       dio: dio,
       sources: audiobookSources,

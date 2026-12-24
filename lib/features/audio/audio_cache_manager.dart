@@ -1,16 +1,19 @@
+import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../core/storage/database.dart';
 import 'audiobook_models.dart';
 import 'audiobook_source.dart';
+import 'chunked_download.dart';
 
 /// Small rolling offline buffer for audiobooks.
 ///
-/// Automatic fills only run on Wi-Fi. A manual fill ignores the transport so
+/// Downloads are started by hand; the player only triggers automatic fills when
+/// the user has enabled them in Settings, and those only run on Wi-Fi. A manual fill ignores the transport so
 /// the explicit “缓存后10集” action still works on tethering/cellular when the
 /// user deliberately asks for it. Downloads are sequential to avoid hammering
 /// the scraped sources and to keep background battery/network use predictable.
@@ -35,7 +38,26 @@ class AudioCacheManager {
   final AudioEpisodeCacheDao _dao;
   final Directory _cacheDir;
   final Connectivity _connectivity;
-  final Set<String> _activeBooks = {};
+  final Map<String, CancelToken> _active = {};
+  final ValueNotifier<Set<String>> _activeBooks = ValueNotifier(const {});
+
+  /// Keys of the books being downloaded right now.
+  ValueListenable<Set<String>> get activeBooks => _activeBooks;
+
+  /// Stop [bookKey]'s running download; finished episodes are kept.
+  void cancel(String bookKey) => _active[bookKey]?.cancel();
+
+  CancelToken? _begin(String bookKey) {
+    if (_active.containsKey(bookKey)) return null;
+    final token = _active[bookKey] = CancelToken();
+    _activeBooks.value = _active.keys.toSet();
+    return token;
+  }
+
+  void _end(String bookKey) {
+    _active.remove(bookKey);
+    _activeBooks.value = _active.keys.toSet();
+  }
 
   Future<bool> get isOnWifi async {
     try {
@@ -58,7 +80,8 @@ class AudioCacheManager {
     bool automatic = false,
   }) async {
     if (automatic && !await isOnWifi) return 0;
-    if (!_activeBooks.add(initialBook.key)) return 0;
+    final cancelToken = _begin(initialBook.key);
+    if (cancelToken == null) return 0;
     try {
       final src = _sources.forBook(initialBook);
       var book = initialBook;
@@ -92,6 +115,7 @@ class AudioCacheManager {
 
       var locallyAvailable = 0;
       for (var index = startIndex; index < end; index++) {
+        if (cancelToken.isCancelled) break;
         final episode = episodes[index];
         if (episode == null || episode.cid.isEmpty) continue;
         final existing = await _dao.find(book.key, episode.cid);
@@ -102,12 +126,14 @@ class AudioCacheManager {
         }
         if (await _dao.totalBytesCached() >= maxBytes) break;
         await _dao.enqueue(book, episode);
-        if (await _download(book, episode, src)) locallyAvailable++;
+        if (await _download(book, episode, src, cancelToken)) {
+          locallyAvailable++;
+        }
         await _prune(except: AudioEpisodeCacheDao.key(book.key, episode.cid));
       }
       return locallyAvailable;
     } finally {
-      _activeBooks.remove(initialBook.key);
+      _end(initialBook.key);
     }
   }
 
@@ -142,16 +168,22 @@ class AudioCacheManager {
         await _exists(existing?.localPath)) {
       return true;
     }
-    if (!_activeBooks.add(book.key)) return false;
+    final cancelToken = _begin(book.key);
+    if (cancelToken == null) return false;
     try {
       await _dao.enqueue(book, episode);
-      final downloaded = await _download(book, episode, _sources.forBook(book));
+      final downloaded = await _download(
+        book,
+        episode,
+        _sources.forBook(book),
+        cancelToken,
+      );
       if (downloaded) {
         await _prune(except: AudioEpisodeCacheDao.key(book.key, episode.cid));
       }
       return downloaded;
     } finally {
-      _activeBooks.remove(book.key);
+      _end(book.key);
     }
   }
 
@@ -172,6 +204,7 @@ class AudioCacheManager {
     AudioBook book,
     AudioEpisode episode,
     AudiobookSource source,
+    CancelToken cancelToken,
   ) async {
     final cacheKey = AudioEpisodeCacheDao.key(book.key, episode.cid);
     String? tempPath;
@@ -185,17 +218,22 @@ class AudioCacheManager {
       final base = _safe('${book.key}_${episode.index}_${episode.cid}');
       final ext = _extensionFromUrl(url) ?? '.mp3';
       tempPath = '${_cacheDir.path}/$base$ext.part';
-      await _dio.download(
+      // Awaited below so a late progress write can't overwrite `done`.
+      var progressWrite = Future<void>.value();
+      final sinceWrite = Stopwatch()..start();
+      await downloadInChunks(
+        _dio,
         url,
         tempPath,
-        options: Options(
-          responseType: ResponseType.bytes,
-          headers: const {'User-Agent': 'floc_music/1.0'},
-        ),
-        onReceiveProgress: (received, total) {
-          _dao.updateProgress(cacheKey, received, total);
+        headers: {'User-Agent': 'floc_music/1.0', ...?source.downloadHeaders},
+        cancelToken: cancelToken,
+        onProgress: (received, total) {
+          if (sinceWrite.elapsedMilliseconds < 500) return;
+          sinceWrite.reset();
+          progressWrite = _dao.updateProgress(cacheKey, received, total);
         },
       );
+      await progressWrite;
       await _validateDownloadedFile(tempPath);
       final finalPath = await _finishFile(tempPath, base, ext);
       final bytes = await File(finalPath).length();
@@ -203,7 +241,11 @@ class AudioCacheManager {
       return true;
     } catch (error) {
       if (tempPath != null) await _deleteFile(tempPath);
-      await _dao.markFailed(cacheKey, error.toString());
+      if (cancelToken.isCancelled) {
+        await _dao.remove(cacheKey);
+      } else {
+        await _dao.markFailed(cacheKey, error.toString());
+      }
       return false;
     }
   }

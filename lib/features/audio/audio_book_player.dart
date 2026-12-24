@@ -112,6 +112,12 @@ class AudioBookPlayer implements MediaSessionSource {
   Duration get skipIntro => _skipIntro;
   Duration get skipOutro => _skipOutro;
 
+  // 自动缓存后续剧集 — off unless the user turns it on in Settings; downloads are
+  // otherwise only ever started by hand.
+  static const _kAutoCacheKey = 'audio_auto_cache';
+  bool get autoCache => _prefs.getBool(_kAutoCacheKey) ?? false;
+  Future<void> setAutoCache(bool on) => _prefs.setBool(_kAutoCacheKey, on);
+
   Future<void> setSkipIntro(Duration d) async {
     _skipIntro = d < Duration.zero ? Duration.zero : d;
     await _prefs.setInt(_kIntroKey, _skipIntro.inMilliseconds);
@@ -552,7 +558,7 @@ class AudioBookPlayer implements MediaSessionSource {
           // The player.html hop is slow (~10s) and the guard can retry; give it
           // headroom but never wait forever — a stuck await is an endless spinner.
           final url = await _src
-              .resolveAudioUrl(book.id, cid)
+              .resolvePlaybackUrl(book.id, cid)
               .timeout(const Duration(seconds: 25));
           uri = Uri.parse(url);
         }
@@ -578,15 +584,17 @@ class AudioBookPlayer implements MediaSessionSource {
         _lastSaved = null;
         await _persist(seekTo);
         _prefetchWindow(index); // background — load titles for prev/next/选集
-        unawaited(
-          _cache.cacheNext(
-            book,
-            startIndex: index,
-            totalEpisodes: _total,
-            known: _known.values,
-            automatic: true,
-          ),
-        );
+        if (autoCache) {
+          unawaited(
+            _cache.cacheNext(
+              book,
+              startIndex: index,
+              totalEpisodes: _total,
+              known: _known.values.toList(),
+              automatic: true,
+            ),
+          );
+        }
         return;
       } catch (e) {
         if (token != _resolveToken) return;
